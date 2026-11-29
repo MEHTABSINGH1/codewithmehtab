@@ -1,8 +1,10 @@
 /* Course catalog + Frontend curriculum (Code with Mehtab's own structure).
    A lesson becomes clickable once it has an `href`. Teachers can add lessons from the dashboard. */
+window.ENQUIRE_EMAIL = "codewithmehtab70@gmail.com";
 window.CATALOG = [
   { id: "frontend", title: "Frontend Engineering", level: "Beginner → Job-ready", tag: "Web", color: "#f6c945", glyph: "{ }",
-    blurb: "From your first tag to a production Next.js app. 8 stages, 8 things you build and ship.", hours: 120, href: "frontend/index.html" },
+    blurb: "From your first tag to a production Next.js app. 8 stages, 8 things you build and ship.", hours: 120, href: "frontend/index.html",
+    fee: 4000, offer: "Limited offer" },
   { id: "backend", title: "Backend with Node.js", level: "Intermediate", tag: "Web", color: "#a7c4a0", glyph: "⌁",
     blurb: "APIs, databases, authentication and deployment — the half of the web nobody sees.", hours: 90 },
   { id: "dsa", title: "Problem Solving & DSA", level: "All levels", tag: "CS", color: "#f4a3b4", glyph: "∑",
@@ -125,4 +127,25 @@ window.frontendStages = function () {
       ...extra.filter((c) => c.stage === s.n).map((c) => ({ id: c.id, title: c.title, optional: c.kind === "optional", custom: true })),
     ],
   }));
+};
+
+const inr = (n) => "₹" + n.toLocaleString("en-IN");
+
+/** One course card. Visitors see it locked with the fee; members see it open. */
+window.courseCardHTML = function (c, prefix, extra = "") {
+  const member = !!CWM.auth.current();
+  const live = CWM.data.db().courseStatus[c.id] === "live" && c.href;
+  const status = !live ? `<span class="tag tag-soon">Coming soon</span>`
+    : member ? `<span class="tag tag-live">Enrolled ✓</span>`
+    : `<span class="tag lock-tag">🔒 Locked</span>`;
+  const price = live && c.fee && !member
+    ? `<div class="price"><b>${inr(c.fee)}</b><span class="tag tag-o">${c.offer || ""}</span></div>` : "";
+  const tagName = live ? "a" : "div";
+  const href = live ? ` href="${prefix}${c.href}"` : "";
+  return `<${tagName}${href} class="card course-card ${live ? "" : "soon"} ${live && !member ? "locked-card" : ""}">
+    <div class="course-cover" style="background:${c.color}"><big>${c.glyph}</big>${c.tag}</div>
+    <div>${status} <span class="tag">${c.level}</span></div>
+    <h3>${c.title}</h3><p>${c.blurb}</p>${price}${extra}
+    <div class="course-meta"><span>⏱ ~${c.hours} hrs</span>${live && !member ? "<span>See syllabus →</span>" : ""}</div>
+  </${tagName}>`;
 };

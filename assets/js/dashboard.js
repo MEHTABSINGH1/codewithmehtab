@@ -1,4 +1,4 @@
-/* Dashboard: student view and teacher view (live, from Firestore) */
+/* Dashboard: student, teacher and admin views (live, from Firestore) */
 CWM.ready.then(() => {
   const user = CWM.auth.require(null, "");
   if (!user) return;
@@ -140,7 +140,7 @@ CWM.ready.then(() => {
       const st = students();
       const open = db().doubts.filter((d) => !d.answer).length;
       const activeToday = st.filter((s) => (progress.of(s.id).days || []).includes(new Date().toISOString().slice(0, 10))).length;
-      return `<h1>Teacher desk</h1><p class="muted"><span class="live-dot"></span>Live — updates the moment students do something.</p>
+      return `<h1>${user.role === "admin" ? "Admin console" : "Teacher desk"}</h1><p class="muted"><span class="live-dot"></span>Live — updates the moment students do something.</p>
         <div class="grid g4" style="margin:1.4rem 0">
           <div class="card kpi"><strong>${st.length}</strong><span>students</span></div>
           <div class="card kpi"><strong>${activeToday}</strong><span>active today</span></div>
@@ -148,7 +148,7 @@ CWM.ready.then(() => {
           <div class="card kpi"><strong>${st.reduce((a, s) => a + doneCount(s.id), 0)}</strong><span>lessons completed</span></div>
         </div>
         <div class="grid g2">
-          <div class="card"><h3 style="margin-top:0">Latest activity</h3>${feed(db().activity.filter((a) => a.role !== "teacher").slice(0, 12))}
+          <div class="card"><h3 style="margin-top:0">Latest activity</h3>${feed(db().activity.filter((a) => a.role === "student").slice(0, 12))}
             <a class="btn btn-sm" href="#activity" style="margin-top:.6rem">See all activity</a></div>
           ${announcementsPanel(true)}
         </div>`;
@@ -191,7 +191,7 @@ CWM.ready.then(() => {
           <div class="card"><h3 style="margin-top:0">Doubts</h3><ul class="list-plain">${theirDoubts.map((d) => `<li><strong>Q:</strong> ${esc(d.text)}<br />${d.answer ? `<span style="color:var(--ok)"><strong>A:</strong> ${esc(d.answer)}</span>` : `<a class="row-link" href="#doubts">Answer in inbox →</a>`}</li>`).join("") || `<li class="empty">None.</li>`}</ul></div>
         </div>`;
     },
-    activity: () => `<h1>Activity</h1><p class="muted"><span class="live-dot"></span>Every action by every student, newest first.</p><div class="card" style="margin-top:1rem">${feed(db().activity.filter((a) => a.role !== "teacher"))}</div>`,
+    activity: () => `<h1>Activity</h1><p class="muted"><span class="live-dot"></span>Every action by every student, newest first.</p><div class="card" style="margin-top:1rem">${feed(db().activity.filter((a) => a.role === "student"))}</div>`,
     doubts: () => doubtsPanel(true),
     lessons() {
       const custom = db().customLessons;
@@ -209,11 +209,11 @@ CWM.ready.then(() => {
       return `<h1>Members</h1><p class="muted">Only these Google accounts can open the site. Anyone else is signed out straight away.</p>
         <div class="card" style="margin:1rem 0"><form id="member-form" class="grid" style="grid-template-columns:2fr 1fr auto;align-items:end;gap:.7rem">
           <label class="field" style="margin:0">Gmail address<input class="input" name="email" type="email" required placeholder="name@gmail.com" /></label>
-          <label class="field" style="margin:0">Role<select class="select" name="role"><option>student</option><option>teacher</option></select></label>
+          <label class="field" style="margin:0">Role<select class="select" name="role"><option>student</option><option>teacher</option><option>admin</option></select></label>
           <button class="btn btn-primary">Give access</button></form></div>
         <div class="card"><div class="table-wrap"><table><thead><tr><th>Account</th><th>Role</th><th>Last active</th><th></th></tr></thead><tbody>
           ${db().users.map((u) => `<tr><td><strong>${esc(u.name)}</strong><div class="muted" style="font-size:.82rem">${esc(u.email)}</div></td>
-            <td>${u.owner ? '<span class="tag tag-o">owner · teacher</span>' : `<select class="select" style="width:auto;padding:.3rem" data-role-for="${esc(u.email)}">${["student", "teacher"].map((r) => `<option ${r === u.role ? "selected" : ""}>${r}</option>`).join("")}</select>`}</td>
+            <td>${u.owner ? '<span class="tag tag-o">owner · admin</span>' : `<select class="select" style="width:auto;padding:.3rem" data-role-for="${esc(u.email)}">${["student", "teacher", "admin"].map((r) => `<option ${r === u.role ? "selected" : ""}>${r}</option>`).join("")}</select>`}</td>
             <td class="muted">${ago(lastSeen(u.email))}</td>
             <td>${u.owner ? "" : `<button class="btn btn-sm" data-del-member="${esc(u.email)}">Remove access</button>`}</td></tr>`).join("")}
         </tbody></table></div></div>`;
@@ -244,13 +244,16 @@ CWM.ready.then(() => {
 
   const MENUS = {
     student: [["overview", "Overview"], ["courses", "My courses"], ["badges", "Badges"], ["doubts", "My doubts"], ["notes", "My notes"]],
-    teacher: [["overview", "Overview"], ["students", "Students"], ["activity", "Activity"], ["doubts", "Doubts"], ["lessons", "Lessons"], ["members", "Members"], ["courses", "Courses"]],
+    teacher: [["overview", "Overview"], ["students", "Students"], ["activity", "Activity"], ["doubts", "Doubts"], ["lessons", "Lessons"]],
+    admin: [["overview", "Overview"], ["students", "Students"], ["activity", "Activity"], ["doubts", "Doubts"], ["lessons", "Lessons"], ["members", "Members"], ["courses", "Courses"]],
   };
-  const PANELS = user.role === "teacher" ? teacher : student;
+  const staff = CWM.auth.isStaff();
+  const PANELS = staff ? teacher : student;
   const route = () => {
     const h = decodeURIComponent(location.hash.slice(1));
-    if (user.role === "teacher" && h.startsWith("student=")) return { key: "students", html: () => teacher.student(h.slice(8)) };
-    const key = PANELS[h] ? h : "overview";
+    if (staff && h.startsWith("student=")) return { key: "students", html: () => teacher.student(h.slice(8)) };
+    const allowed = MENUS[user.role].map(([k]) => k);
+    const key = PANELS[h] && allowed.includes(h) ? h : "overview";
     return { key, html: PANELS[key] };
   };
 

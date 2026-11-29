@@ -7,7 +7,7 @@
    Pages talk only to window.CWM and wait for CWM.ready.
    ========================================================= */
 (function () {
-  // The owner is always a teacher and seeds the first members on first sign-in.
+  // The owner is always an admin and seeds the first members on first sign-in.
   const OWNER = "codewithmehtab70@gmail.com";
   const SEED_MEMBERS = {
     "rohith56847@gmail.com": "student",
@@ -16,6 +16,9 @@
 
   const root = document.querySelector(".site-header")?.dataset.root ?? "";
   const onLoginPage = /\/login\.html$/.test(location.pathname);
+  // Pages marked <body data-public> (home/about and the course catalog) are open to visitors.
+  const isPublic = onLoginPage || document.body.hasAttribute("data-public");
+  const STAFF = ["teacher", "admin"];
   const now = () => new Date().toISOString();
   const today = () => new Date().toISOString().slice(0, 10);
   const listeners = new Set();
@@ -80,7 +83,7 @@
   }
 
   async function loadData() {
-    const teacher = me.role === "teacher";
+    const teacher = STAFF.includes(me.role);
     if (me.email === OWNER) await seedMembers();
     const [site, mine] = await Promise.all([fs.collection("site").doc("config").get(), fs.collection("progress").doc(me.id).get()]);
     if (site.exists) Object.assign(cache.site, site.data());
@@ -122,19 +125,26 @@
     }
   }
 
+  async function loadPublic() {
+    try {
+      const d = await fs.collection("site").doc("config").get();
+      if (d.exists) Object.assign(cache.site, d.data());
+    } catch (e) { /* visitors fall back to the defaults */ }
+  }
+
   /* ---------- auth + gate ---------- */
   const ready = new Promise((resolve) => {
     const open = () => { document.documentElement.classList.remove("cwm-loading"); resolve(); };
     const toLogin = () => location.replace(root + "login.html?next=" + encodeURIComponent(location.pathname + location.hash));
-    if (!configured) { onLoginPage ? open() : toLogin(); return; }
+    if (!configured) { isPublic ? open() : toLogin(); return; }
     let settled = false;
     fauth.onAuthStateChanged(async (u) => {
       if (settled) return;
-      if (!u) { settled = true; onLoginPage ? open() : toLogin(); return; }
+      if (!u) { settled = true; if (!isPublic) return toLogin(); await loadPublic(); return open(); }
       const email = (u.email || "").toLowerCase();
       let role = null;
       try {
-        if (email === OWNER) role = "teacher";
+        if (email === OWNER) role = "admin";
         else {
           const m = await fs.collection("members").doc(email).get();
           if (m.exists) role = m.data().role;
@@ -144,8 +154,9 @@
       if (!role) {
         sessionStorage.setItem("cwm-denied", email);
         await fauth.signOut();
-        onLoginPage ? open() : toLogin();
-        return;
+        if (!isPublic) return toLogin();
+        await loadPublic();
+        return open();
       }
       me = { id: email, email, name: u.displayName || email.split("@")[0], role, photo: u.photoURL || "" };
       try { await loadData(); } catch (e) { console.error(e); }
@@ -156,6 +167,8 @@
   const auth = {
     configured,
     current: () => me,
+    isStaff: () => !!me && STAFF.includes(me.role),
+    isAdmin: () => !!me && me.role === "admin",
     async google() {
       const provider = new firebase.auth.GoogleAuthProvider();
       provider.setCustomParameters({ prompt: "select_account" });
@@ -219,7 +232,7 @@
   const data = {
     db: () => ({
       users: [
-        { id: OWNER, email: OWNER, role: "teacher", owner: true },
+        { id: OWNER, email: OWNER, role: "admin", owner: true },
         ...Object.values(cache.members).filter((m) => m.id !== OWNER),
       ].map((u) => ({ ...u, name: cache.progress[u.id]?.name || u.name || u.email.split("@")[0], photo: cache.progress[u.id]?.photo || "" })),
       progress: cache.progress,

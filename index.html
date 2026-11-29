@@ -8,7 +8,7 @@
   <script>document.documentElement.dataset.theme = localStorage.getItem("cwm-theme") || "light"; document.documentElement.classList.add("cwm-loading");</script>
   <link rel="stylesheet" href="assets/css/style.css" />
 </head>
-<body>
+<body data-public>
   <header class="site-header" data-root=""></header>
 
   <main>
@@ -18,8 +18,8 @@
         <h1>Learn it.<br />Build it.<br /><span class="hl">Ship it.</span></h1>
         <p class="lead">Short lessons you can <em>touch</em> — every concept comes with a lab you click, break and fix. Every stage ends with something real you put on the internet.</p>
         <div class="hero-actions">
-          <a class="btn btn-primary" href="courses/frontend/lessons/s0-l1-how-the-web-works.html">Start lesson 1</a>
-          <a class="btn" href="courses/index.html">Browse courses</a>
+          <a class="btn btn-primary" id="hero-main" href="courses/frontend/index.html">See the Frontend course</a>
+          <a class="btn" id="hero-second" href="login.html">Sign in</a>
         </div>
         <div class="stats-row">
           <div><strong>8</strong><span>stages</span></div>
@@ -65,8 +65,8 @@
 
     <section class="container block">
       <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:1.5rem;flex-wrap:wrap;background:var(--ink);color:var(--bg)">
-        <div><h2 style="margin:0 0 .3rem;font-size:2rem">Your dashboard</h2><p style="margin:0;opacity:.8">Students see XP, streaks, badges and answers to their doubts. Teachers see every student's progress live.</p></div>
-        <a class="btn btn-yellow" href="dashboard.html">Open dashboard →</a>
+        <div><h2 style="margin:0 0 .3rem;font-size:2rem" id="cta-title">Already enrolled?</h2><p style="margin:0;opacity:.8" id="cta-text">Sign in with your Google account to open your lessons, Code Lab and dashboard.</p></div>
+        <a class="btn btn-yellow" id="cta-btn" href="login.html">Sign in →</a>
       </div>
     </section>
   </main>
@@ -81,16 +81,16 @@
   <script src="assets/js/catalog.js"></script>
   <script>
     CWM.ready.then(() => {
-    const st = CWM.data.db().courseStatus;
-    document.getElementById("home-courses").innerHTML = CATALOG.map((c) => {
-      const live = st[c.id] === "live" && c.href;
-      return `<${live ? `a href="courses/${c.href}"` : "div"} class="card course-card ${live ? "" : "soon"}">
-        <div class="course-cover" style="background:${c.color}"><big>${c.glyph}</big>${c.tag}</div>
-        <span class="tag ${live ? "tag-live" : "tag-soon"}">${live ? "Live" : "Coming soon"}</span>
-        <h3>${c.title}</h3><p>${c.blurb}</p>
-      </${live ? "a" : "div"}>`;
-    }).join("");
-      });
+      document.getElementById("home-courses").innerHTML = CATALOG.map((c) => courseCardHTML(c, "courses/")).join("");
+      if (CWM.auth.current()) {
+        const main = document.getElementById("hero-main"), second = document.getElementById("hero-second");
+        main.textContent = "Continue learning"; main.href = "courses/frontend/lessons/s0-l1-how-the-web-works.html";
+        second.textContent = "Open dashboard"; second.href = "dashboard.html";
+        document.getElementById("cta-title").textContent = "Your dashboard";
+        document.getElementById("cta-text").textContent = "XP, streaks, badges and answers to your doubts. Teachers see every student's progress live.";
+        const b = document.getElementById("cta-btn"); b.textContent = "Open dashboard →"; b.href = "dashboard.html";
+      }
+    });
   </script>
 </body>
 </html>

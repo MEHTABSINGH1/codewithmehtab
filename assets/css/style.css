@@ -264,3 +264,11 @@ th { font-family: var(--mono); font-size: 0.72rem; text-transform: uppercase; le
 /* ---------- toast ---------- */
 .toast { position: fixed; bottom: 1.4rem; left: 50%; transform: translateX(-50%) translateY(140%); background: var(--ink); color: var(--bg); padding: 0.7rem 1.2rem; border-radius: 6px; font-weight: 700; z-index: 100; transition: transform 0.25s; box-shadow: 3px 3px 0 var(--accent); }
 .toast.show { transform: translateX(-50%) translateY(0); }
+.price { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.3rem; }
+.price b { font-family: var(--display); font-size: 1.8rem; line-height: 1; }
+.lock-tag { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.locked-card .course-cover { filter: saturate(0.7); }
+.price-card { background: var(--yellow); color: #1b1a17; }
+.price-card .big { font-family: var(--display); font-size: 3rem; line-height: 1; }
+.price-card ul { margin: 0.8rem 0 1.1rem; padding-left: 1.1rem; }
+.lesson-row.locked .st { color: var(--muted); }

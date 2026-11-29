@@ -30,17 +30,18 @@
     const userArea = u
       ? `<a class="user-chip" href="${root}dashboard.html" title="Dashboard">${avatar}<span class="uname">${esc(u.name.split(" ")[0])} <span class="role-tag">${u.role}</span></span></a>
          <button class="icon-btn" id="logout-btn" title="Sign out">⎋</button>`
-      : "";
+      : `<a class="btn btn-sm btn-primary" href="${root}login.html">Sign in</a>`;
     header.innerHTML = `
       <nav class="container nav">
-        <a href="${root}${u ? "index.html" : "login.html"}" class="brand"><span class="brand-mark">&lt;/&gt;</span><span class="brand-text">Code with Mehtab</span></a>
+        <a href="${root}index.html" class="brand"><span class="brand-mark">&lt;/&gt;</span><span class="brand-text">Code with Mehtab</span></a>
         <div class="nav-links">
-          ${u ? link("courses/index.html", "Courses", "/courses/") + link("lab.html", "Code Lab", "lab.html") + link("dashboard.html", "Dashboard", "dashboard") : ""}
+          ${u ? link("courses/index.html", "Courses", "/courses/") + link("lab.html", "Code Lab", "lab.html") + link("dashboard.html", "Dashboard", "dashboard")
+              : link("index.html#about", "About") + link("courses/index.html", "Courses", "/courses/")}
         </div>
         <div class="nav-right">
           <button class="icon-btn" id="theme-toggle" aria-label="Toggle dark mode"></button>
           ${userArea}
-          ${u ? '<button class="icon-btn menu-btn" id="menu-toggle" aria-label="Menu">☰</button>' : ""}
+          <button class="icon-btn menu-btn" id="menu-toggle" aria-label="Menu">☰</button>
         </div>
       </nav>`;
     const html = document.documentElement;
@@ -64,7 +65,7 @@
     if (!footer) return;
     footer.innerHTML = `<div class="container">
       <div><strong style="font-family:var(--display)">Code with Mehtab</strong><div class="muted">Learn it. Build it. Ship it. © ${new Date().getFullYear()}</div></div>
-      <div class="muted">Members only · signed in with Google</div>
+      <div class="muted">${CWM.auth.current() ? "Signed in with Google" : `Enrolled? <a href="${root}login.html">Sign in</a>`}</div>
     </div>`;
   }
 

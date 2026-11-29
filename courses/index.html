@@ -7,13 +7,13 @@
   <script>document.documentElement.dataset.theme = localStorage.getItem("cwm-theme") || "light"; document.documentElement.classList.add("cwm-loading");</script>
   <link rel="stylesheet" href="../assets/css/style.css" />
 </head>
-<body>
+<body data-public>
   <header class="site-header" data-root="../"></header>
   <main class="container">
     <section style="padding:3rem 0 0">
       <div class="breadcrumb"><a href="../index.html">Home</a> / Courses</div>
       <h1 class="section-title" style="font-size:clamp(2.2rem,5vw,3.4rem)">Courses</h1>
-      <p class="muted" style="max-width:620px">Every course follows the same rhythm: watch → explore → lab → checkpoint → keep. Start free, no card needed.</p>
+      <p class="muted" style="max-width:620px">Every course follows the same rhythm: watch → explore → lab → checkpoint → keep. Courses unlock when you enrol and sign in.</p>
       <div class="filters">
         <button class="chip-btn on" data-f="all">All</button>
         <button class="chip-btn" data-f="Web">Web</button>
@@ -49,14 +49,8 @@
         return (c.title + c.blurb).toLowerCase().includes(q);
       });
       grid.innerHTML = list.map((c) => {
-        const live = st[c.id] === "live" && c.href;
-        const prog = c.id === "frontend" && frontDone ? `<div class="meter" style="margin-top:.4rem"><div style="width:${(frontDone / frontTotal) * 100}%"></div></div><span class="muted" style="font-size:.82rem">${frontDone}/${frontTotal} done</span>` : "";
-        return `<${live ? `a href="${c.href}"` : "div"} class="card course-card ${live ? "" : "soon"}">
-          <div class="course-cover" style="background:${c.color}"><big>${c.glyph}</big>${c.tag}</div>
-          <div><span class="tag ${live ? "tag-live" : "tag-soon"}">${live ? "Live" : "Coming soon"}</span> <span class="tag">${c.level}</span></div>
-          <h3>${c.title}</h3><p>${c.blurb}</p>${prog}
-          <div class="course-meta"><span>⏱ ~${c.hours} hrs</span>${c.id === "frontend" ? `<span>${frontTotal} lessons</span><span>8 builds</span>` : ""}</div>
-        </${live ? "a" : "div"}>`;
+        const prog = CWM.auth.current() && c.id === "frontend" && frontDone ? `<div class="meter" style="margin-top:.4rem"><div style="width:${(frontDone / frontTotal) * 100}%"></div></div><span class="muted" style="font-size:.82rem">${frontDone}/${frontTotal} done</span>` : "";
+        return courseCardHTML(c, "", prog);
       }).join("");
       document.getElementById("no-results").classList.toggle("hidden", list.length > 0);
     }

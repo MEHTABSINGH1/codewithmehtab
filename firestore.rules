@@ -1,7 +1,8 @@
 rules_version = '2';
 
 // Code with Mehtab: only signed-in Google accounts on the members list get in.
-// The owner (teacher) is hard-coded; everyone else needs a document in /members/{email}.
+// Roles: student, teacher, admin. The owner is hard-coded as admin; everyone else
+// needs a document in /members/{email} with a role.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -10,42 +11,46 @@ service cloud.firestore {
     function isOwner()  { return signedIn() && myEmail() == 'codewithmehtab70@gmail.com'; }
     function memberDoc() { return /databases/$(database)/documents/members/$(myEmail()); }
     function isMember() { return isOwner() || (signedIn() && exists(memberDoc())); }
-    function isTeacher() { return isOwner() || (isMember() && get(memberDoc()).data.role == 'teacher'); }
+    function myRole()   { return get(memberDoc()).data.role; }
+    function isAdmin()  { return isOwner() || (isMember() && myRole() == 'admin'); }
+    function isStaff()  { return isAdmin() || (isMember() && myRole() == 'teacher'); }
 
-    // Who may sign in, and as what. Teachers manage it.
+    // Who may sign in, and as what. Only admins manage it.
     match /members/{email} {
-      allow read: if isTeacher() || (signedIn() && email == myEmail());
-      allow write: if isTeacher();
+      allow read: if isStaff() || (signedIn() && email == myEmail());
+      allow write: if isAdmin();
     }
 
-    // One progress document per person, keyed by email. Teachers read everyone's.
+    // One progress document per person, keyed by email. Teachers and admins read everyone's.
     match /progress/{email} {
-      allow read: if isTeacher() || (isMember() && email == myEmail());
+      allow read: if isStaff() || (isMember() && email == myEmail());
       allow write: if isMember() && email == myEmail();
     }
 
-    // Doubts: students create and read their own; teachers read all and answer.
+    // Doubts: students create and read their own; teachers and admins read all and answer.
     match /doubts/{id} {
-      allow read: if isTeacher() || (isMember() && resource.data.email == myEmail());
+      allow read: if isStaff() || (isMember() && resource.data.email == myEmail());
       allow create: if isMember() && request.resource.data.email == myEmail() && request.resource.data.answer == '';
-      allow update, delete: if isTeacher();
+      allow update, delete: if isStaff();
     }
 
-    // Activity feed: everyone writes their own events; only teachers read it.
+    // Activity feed: everyone writes their own events; only teachers and admins read it.
     match /activity/{id} {
-      allow read: if isTeacher();
+      allow read: if isStaff();
       allow create: if isMember() && request.resource.data.email == myEmail();
       allow update, delete: if false;
     }
 
     match /announcements/{id} {
       allow read: if isMember();
-      allow write: if isTeacher();
+      allow write: if isStaff();
     }
 
+    // Site settings (which courses are live, extra lessons). Visitors may read them
+    // so the public course catalog shows the right status.
     match /site/{doc} {
-      allow read: if isMember();
-      allow write: if isTeacher();
+      allow read: if true;
+      allow write: if isStaff();
     }
   }
 }

@@ -7,7 +7,7 @@
   <script>document.documentElement.dataset.theme = localStorage.getItem("cwm-theme") || "light"; document.documentElement.classList.add("cwm-loading");</script>
   <link rel="stylesheet" href="../../assets/css/style.css" />
 </head>
-<body>
+<body data-public>
   <header class="site-header" data-root="../../"></header>
   <main class="container">
     <section class="course-head">
@@ -16,7 +16,7 @@
         <h1>Frontend Engineering</h1>
         <p class="muted" style="font-size:1.1rem;max-width:600px">Eight stages from “what is a website?” to a production Next.js app. Each stage ends with a <span class="hl">build</span> you deploy and add to your GitHub.</p>
       </div>
-      <div class="card">
+      <div class="card" id="side-card">
         <div style="display:flex;justify-content:space-between;font-weight:700"><span>Your progress</span><span id="p-text"></span></div>
         <div class="meter" style="margin:.6rem 0"><div id="p-fill"></div></div>
         <a class="btn btn-primary" id="resume" style="width:100%" href="lessons/s0-l1-how-the-web-works.html">Start Stage 0</a>
@@ -68,6 +68,7 @@
   <script>
     CWM.ready.then(() => {
     const { progress } = CWM;
+    const member = !!CWM.auth.current();
     const stages = frontendStages();
     let total = 0, done = 0, resume = null;
     const route = document.getElementById("route");
@@ -80,15 +81,15 @@
         <span class="stage-dot">${s.n}</span>
         <div class="stage-card">
           <button class="stage-head"><span><span class="eyebrow">Stage ${s.n}</span><h3>${s.title}</h3><p>${s.sub}</p></span>
-            <span class="right">${d}/${s.lessons.length} done<br />▾</span></button>
+            <span class="right">${member ? `${d}/${s.lessons.length} done` : `${s.lessons.length} lessons`}<br />▾</span></button>
           <div class="stage-body">
             ${s.lessons.map((l, j) => {
               const isDone = progress.isDone(l.id);
               if (l.href && !isDone && !resume) resume = l;
               const kind = l.optional ? '<span class="tag tag-soon kind">optional</span>' : l.custom ? '<span class="tag tag-b kind">new</span>' : "";
-              const st = isDone ? '<span class="st done-mark">✓ done</span>' : l.href ? `<span class="st"><span class="tag tag-o">open</span> ${l.mins ? l.mins + " min" : ""}</span>` : '<span class="st">soon</span>';
+              const st = !member ? '<span class="st">🔒</span>' : isDone ? '<span class="st done-mark">✓ done</span>' : l.href ? `<span class="st"><span class="tag tag-o">open</span> ${l.mins ? l.mins + " min" : ""}</span>` : '<span class="st">soon</span>';
               const inner = `<span class="lid">${s.n}.${j + 1}</span><span>${l.title} ${kind}</span>${st}`;
-              return l.href ? `<a class="lesson-row" href="${l.href}">${inner}</a>` : `<div class="lesson-row locked">${inner}</div>`;
+              return l.href && member ? `<a class="lesson-row" href="${l.href}">${inner}</a>` : `<div class="lesson-row locked">${inner}</div>`;
             }).join("")}
             <div class="build-box"><span class="tag" style="background:#1b1a17;color:#fff;border-color:#1b1a17">Build</span><b>${s.build}</b></div>
           </div>
@@ -96,9 +97,28 @@
       el.querySelector(".stage-head").onclick = () => el.classList.toggle("open");
       route.appendChild(el);
     });
+    if (!member) {
+      const c = CATALOG.find((x) => x.id === "frontend");
+      const subject = encodeURIComponent("Enrolment: Frontend Engineering");
+      document.getElementById("side-card").outerHTML = `<div class="card price-card">
+        <span class="tag tag-o">${c.offer}</span>
+        <div class="big" style="margin-top:.5rem">₹${c.fee.toLocaleString("en-IN")}</div>
+        <div style="font-weight:700">Full course · one-time fee</div>
+        <ul>
+          <li>8 stages · ${total} lessons · 8 builds</li>
+          <li>Video lectures with captions</li>
+          <li>Interactive labs, quizzes and Code Lab</li>
+          <li>Doubt support from your teacher</li>
+          <li>Progress tracking, XP and badges</li>
+        </ul>
+        <a class="btn btn-dark" style="width:100%" href="mailto:${ENQUIRE_EMAIL}?subject=${subject}">Enquire to enrol</a>
+        <a class="btn" style="width:100%;margin-top:.6rem" href="../../login.html">Already enrolled? Sign in</a>
+      </div>`;
+    } else {
     document.getElementById("p-text").textContent = `${done}/${total}`;
     document.getElementById("p-fill").style.width = (done / total) * 100 + "%";
     if (resume && done) { const r = document.getElementById("resume"); r.textContent = "Resume: " + resume.title; r.href = resume.href; }
+    }
 
     const colors = ["#f6c945", "#f4a3b4", "#9cc3e6", "#a7c4a0", "#f6c945", "#f4a3b4", "#9cc3e6", "#a7c4a0"];
     document.getElementById("builds").innerHTML = stages.map((s, i) => {
