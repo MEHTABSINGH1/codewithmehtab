@@ -1,0 +1,141 @@
+WEBVTT
+
+1
+00:00:00.256 --> 00:00:01.729
+Hi, I'm Mehtab.
+
+2
+00:00:01.749 --> 00:00:04.801
+In the next two minutes, you'll see exactly what happens when
+
+3
+00:00:04.821 --> 00:00:05.878
+you open a website.
+
+4
+00:00:06.756 --> 00:00:08.556
+It's eleven-oh-four at night.
+
+5
+00:00:08.676 --> 00:00:12.368
+Riya types codewithmehtab.dev into her phone,
+
+6
+00:00:12.388 --> 00:00:13.783
+and taps Go.
+
+7
+00:00:13.924 --> 00:00:16.315
+Less than a second later, the page is there.
+
+8
+00:00:17.099 --> 00:00:19.155
+But what actually happened in that second?
+
+9
+00:00:19.232 --> 00:00:21.453
+Let's slow it down, and follow her tap.
+
+10
+00:00:22.299 --> 00:00:25.592
+The browser knows the name, but not where that computer lives.
+
+11
+00:00:25.712 --> 00:00:28.963
+So it asks DNS, the internet's contacts list.
+
+12
+00:00:29.083 --> 00:00:31.889
+DNS replies with a number: an IP address.
+
+13
+00:00:32.799 --> 00:00:36.263
+Now the browser sends an HTTP request to that address.
+
+14
+00:00:36.297 --> 00:00:37.715
+Please send me the home page.
+
+15
+00:00:38.606 --> 00:00:40.449
+The server answers with files.
+
+16
+00:00:40.569 --> 00:00:42.127
+HTML for structure.
+
+17
+00:00:42.147 --> 00:00:43.435
+CSS for looks.
+
+18
+00:00:43.470 --> 00:00:45.209
+And JavaScript for behaviour.
+
+19
+00:00:46.149 --> 00:00:49.499
+The browser reads the HTML, and builds a tree of every
+
+20
+00:00:49.519 --> 00:00:50.722
+element on the page.
+
+21
+00:00:50.799 --> 00:00:52.481
+That tree is called the DOM.
+
+22
+00:00:53.706 --> 00:00:56.459
+Then it applies the CSS, paints the pixels,
+
+23
+00:00:56.479 --> 00:00:58.258
+and runs the JavaScript.
+
+24
+00:00:58.399 --> 00:01:00.703
+And there's the page, in Riya's hand.
+
+25
+00:01:02.349 --> 00:01:05.273
+People say frontend is just the pretty part. It isn't.
+
+26
+00:01:05.293 --> 00:01:07.263
+A switch that remembers your choice.
+
+27
+00:01:07.298 --> 00:01:09.162
+A form that catches a typo.
+
+28
+00:01:09.261 --> 00:01:11.428
+That's real logic, running in the browser.
+
+29
+00:01:12.906 --> 00:01:14.983
+Remember the three files from step five?
+
+30
+00:01:15.039 --> 00:01:17.629
+HTML, CSS and JavaScript.
+
+31
+00:01:17.685 --> 00:01:20.445
+Writing them is your job now. Let's begin.
+
+32
+00:01:20.671 --> 00:01:22.242
+This is Code with Mehtab.
+
+33
+00:01:24.549 --> 00:01:25.773
+That's lesson one.
+
+34
+00:01:25.829 --> 00:01:29.186
+Now open the lab below this video, and run your first code.
+
+35
+00:01:29.242 --> 00:01:30.354
+See you in the next lesson.

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Code with Mehtab — Learn it. Build it. Ship it.</title>
+  <meta name="description" content="Hands-on coding courses by Mehtab Singh. Learn frontend development by building and shipping real projects." />
+  <script>document.documentElement.dataset.theme = localStorage.getItem("cwm-theme") || "light";</script>
+  <link rel="stylesheet" href="assets/css/style.css" />
+</head>
+<body>
+  <header class="site-header" data-root=""></header>
+
+  <main>
+    <section class="container hero">
+      <div>
+        <span class="eyebrow">// a coding school, one notebook at a time</span>
+        <h1>Learn it.<br />Build it.<br /><span class="hl">Ship it.</span></h1>
+        <p class="lead">Short lessons you can <em>touch</em> — every concept comes with a lab you click, break and fix. Every stage ends with something real you put on the internet.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="courses/frontend/lessons/s0-l1-how-the-web-works.html">Start lesson 1 — free</a>
+          <a class="btn" href="courses/index.html">Browse courses</a>
+        </div>
+        <div class="stats-row">
+          <div><strong>8</strong><span>stages</span></div>
+          <div><strong>8</strong><span>shipped builds</span></div>
+          <div><strong>70+</strong><span>hands-on lessons</span></div>
+          <div><strong>₹0</strong><span>tools to buy</span></div>
+        </div>
+      </div>
+      <div style="position:relative">
+        <div class="notebook" aria-hidden="true">
+          <div class="c">// today's plan</div>
+          <div><span class="t">1.</span> type a URL → watch it travel</div>
+          <div><span class="t">2.</span> switch off CSS → see the skeleton</div>
+          <div><span class="t">3.</span> write <span class="a">&lt;h1&gt;</span> in the Code Lab</div>
+          <div><span class="t">4.</span> make a button count clicks</div>
+          <div><span class="t">5.</span> pass the checkpoint ✓</div>
+          <div class="c">// +100 XP, streak: 1 day</div>
+        </div>
+        <div class="sticky-note" style="position:absolute;right:-10px;bottom:-40px;width:200px;font-size:1rem">“Don't just watch. Break something, then fix it.” — M.</div>
+      </div>
+    </section>
+
+    <div class="marquee" aria-hidden="true"><span>HTML <b>✦</b> CSS <b>✦</b> JavaScript <b>✦</b> The DOM <b>✦</b> APIs <b>✦</b> TypeScript <b>✦</b> React <b>✦</b> Next.js <b>✦</b> Lighthouse <b>✦</b> Deploy <b>✦</b> HTML <b>✦</b> CSS <b>✦</b> JavaScript <b>✦</b> The DOM <b>✦</b> APIs <b>✦</b> TypeScript <b>✦</b> React <b>✦</b> Next.js <b>✦</b> Lighthouse <b>✦</b> Deploy <b>✦</b></span></div>
+
+    <section class="container block" id="about">
+      <span class="eyebrow">How a lesson works</span>
+      <h2 class="section-title">Five beats. Every lesson.</h2>
+      <div class="grid g3" style="margin-top:1.6rem">
+        <div class="card feature"><span class="num">01</span><h3>Watch</h3><p>A short video lecture that sets up the idea.</p></div>
+        <div class="card feature"><span class="num">02</span><h3>Explore</h3><p>Analogies and diagrams you can click through — no walls of text.</p></div>
+        <div class="card feature"><span class="num">03</span><h3>Lab</h3><p>Edit real code in the page and see the result instantly.</p></div>
+        <div class="card feature"><span class="num">04</span><h3>Checkpoint</h3><p>A quiz that explains every answer, right or wrong.</p></div>
+        <div class="card feature"><span class="num">05</span><h3>Keep</h3><p>Flashcards, your own notes, and a place to ask doubts.</p></div>
+        <div class="card feature" style="background:var(--yellow);color:#1b1a17"><span class="num" style="color:#1b1a17">+XP</span><h3>Level up</h3><p style="color:#1b1a17">Earn XP, keep your streak, and unlock badges on your dashboard.</p></div>
+      </div>
+    </section>
+
+    <section class="container block">
+      <span class="eyebrow">Courses</span>
+      <h2 class="section-title">Pick a track</h2>
+      <div class="grid g4" id="home-courses" style="margin-top:1.4rem"></div>
+    </section>
+
+    <section class="container block">
+      <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:1.5rem;flex-wrap:wrap;background:var(--ink);color:var(--bg)">
+        <div><h2 style="margin:0 0 .3rem;font-size:2rem">Teaching a batch?</h2><p style="margin:0;opacity:.8">Teachers get a dashboard to add lessons, post announcements, answer doubts and track every student's progress.</p></div>
+        <a class="btn btn-yellow" href="login.html?role=teacher">Teacher login →</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer"></footer>
+  <script src="assets/js/store.js"></script>
+  <script src="assets/js/main.js"></script>
+  <script src="assets/js/catalog.js"></script>
+  <script>
+    const st = CWM.data.db().courseStatus;
+    document.getElementById("home-courses").innerHTML = CATALOG.map((c) => {
+      const live = st[c.id] === "live" && c.href;
+      return `<${live ? `a href="courses/${c.href}"` : "div"} class="card course-card ${live ? "" : "soon"}">
+        <div class="course-cover" style="background:${c.color}"><big>${c.glyph}</big>${c.tag}</div>
+        <span class="tag ${live ? "tag-live" : "tag-soon"}">${live ? "Live" : "Coming soon"}</span>
+        <h3>${c.title}</h3><p>${c.blurb}</p>
+      </${live ? "a" : "div"}>`;
+    }).join("");
+  </script>
+</body>
+</html>

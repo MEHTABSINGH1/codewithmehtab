@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>How the Web Works — and Where Frontend Fits · Code with Mehtab</title>
+  <script>document.documentElement.dataset.theme = localStorage.getItem("cwm-theme") || "light";</script>
+  <link rel="stylesheet" href="../../../assets/css/style.css" />
+  <link rel="stylesheet" href="../../../assets/css/lesson.css" />
+</head>
+<body>
+  <header class="site-header" data-root="../../../"></header>
+
+  <nav class="beats" aria-label="Lesson progress">
+    <div class="container">
+      <a class="beat-pill" href="#watch" data-beat="watch"><i></i>Watch</a>
+      <a class="beat-pill" href="#explore" data-beat="explore"><i></i>Explore</a>
+      <a class="beat-pill" href="#lab" data-beat="lab"><i></i>Lab</a>
+      <a class="beat-pill" href="#checkpoint" data-beat="checkpoint"><i></i>Checkpoint</a>
+      <a class="beat-pill" href="#keep" data-beat="keep"><i></i>Keep</a>
+      <span class="xp-now" id="xp-now"></span>
+    </div>
+  </nav>
+
+  <main class="container">
+    <article class="lesson-wrap">
+      <div class="breadcrumb"><a href="../index.html">Frontend Engineering</a> / Stage 0 · Launch Pad / Lesson 1</div>
+      <h1>How the Web Works — <span class="scribble">and where frontend fits</span></h1>
+      <div class="lesson-meta">
+        <span class="tag tag-y">Stage 0 · Lesson 1</span><span class="tag">⏱ 35 min</span><span class="tag">Beginner</span><span class="tag tag-o">up to +250 XP</span>
+      </div>
+      <p style="font-size:1.15rem">You've opened thousands of websites. Today you'll find out what actually happens in the second after you press Enter — and which part of that journey <em>you</em> will be building for the rest of this course.</p>
+
+      <div class="aside y">
+        <strong>By the end, you can…</strong>
+        explain the frontend/backend split in one sentence · tell HTML, CSS and JavaScript apart by their job · narrate the trip from URL to pixels · write and run your first three lines of web code.
+      </div>
+
+      <!-- ============ 01 WATCH ============ -->
+      <section class="beat" id="watch">
+        <div class="beat-head"><span class="n">01</span><h2>Watch</h2></div>
+        <p>Start with the 90-second lecture (captions on). Prefer reading? Skip it — everything is covered below too.</p>
+        <div class="video-box">
+          <video id="lecture" controls preload="metadata" playsinline src="../../../assets/video/s0-l1.mp4">
+            <track kind="captions" src="../../../assets/video/s0-l1.vtt" srclang="en" label="English" default />
+          </video>
+          <div class="video-fallback hidden" id="video-fallback"><div><b>Video lecture coming soon</b>Read on — the whole lesson is below.</div></div>
+        </div>
+        <div class="row" style="margin-top:.8rem"><button class="btn btn-sm" id="mark-watched">I've watched it ✓</button><span class="muted" style="font-size:.9rem">(also ticks itself when the video ends)</span></div>
+      </section>
+
+      <!-- ============ 02 EXPLORE ============ -->
+      <section class="beat" id="explore">
+        <div class="beat-head"><span class="n">02</span><h2>Explore</h2></div>
+
+        <h3>A. The 0.8-second journey</h3>
+        <p>Press <strong>Play</strong> and follow the orange packet. Use <strong>Step</strong> to go one move at a time.</p>
+        <div class="widget">
+          <div class="row" style="margin-bottom:.8rem">
+            <button class="btn btn-sm btn-primary" id="j-play">▶ Play</button>
+            <button class="btn btn-sm" id="j-step">Step ›</button>
+            <button class="btn btn-sm" id="j-reset">↺ Reset</button>
+            <div class="step-dots" id="j-dots"></div>
+          </div>
+          <svg class="diagram" viewBox="0 0 720 330" id="journey" role="img" aria-label="Animated diagram of a browser asking DNS for an address, requesting files from a web server, building the DOM and painting the page.">
+            <path class="d-path" id="p-dns" d="M190 128 L285 72" />
+            <path class="d-path" id="p-srv" d="M190 165 L530 165" />
+            <!-- browser -->
+            <g>
+              <rect class="d-node" id="n-browser" x="30" y="110" width="160" height="110" rx="8" />
+              <line class="d-ink" x1="30" y1="132" x2="190" y2="132" />
+              <circle cx="44" cy="121" r="4" fill="#e4572e" /><circle cx="57" cy="121" r="4" fill="#f6c945" /><circle cx="70" cy="121" r="4" fill="#2d6a4f" />
+              <g id="painted" opacity="0">
+                <rect x="44" y="142" width="80" height="10" rx="2" fill="#e4572e" />
+                <rect x="44" y="160" width="130" height="6" rx="2" fill="#9a9488" />
+                <rect x="44" y="172" width="110" height="6" rx="2" fill="#9a9488" />
+                <rect x="44" y="188" width="50" height="18" rx="9" fill="#3a6ea5" />
+              </g>
+              <text class="d-text" x="110" y="245" text-anchor="middle">Your browser</text>
+              <text class="d-sub" x="110" y="262" text-anchor="middle">on your laptop / phone</text>
+            </g>
+            <!-- dns -->
+            <rect class="d-node" id="n-dns" x="285" y="22" width="150" height="66" rx="8" />
+            <text class="d-text" x="360" y="50" text-anchor="middle">DNS</text>
+            <text class="d-sub" x="360" y="70" text-anchor="middle">the internet's contacts list</text>
+            <!-- server -->
+            <rect class="d-node" id="n-server" x="530" y="110" width="160" height="110" rx="8" />
+            <rect x="555" y="125" width="110" height="18" rx="3" class="d-ink" /><rect x="555" y="150" width="110" height="18" rx="3" class="d-ink" /><rect x="555" y="175" width="110" height="18" rx="3" class="d-ink" />
+            <circle cx="566" cy="134" r="3" class="d-fill-ink" /><circle cx="566" cy="159" r="3" class="d-fill-ink" /><circle cx="566" cy="184" r="3" class="d-fill-ink" />
+            <text class="d-text" x="610" y="245" text-anchor="middle">Web server</text>
+            <text class="d-sub" x="610" y="262" text-anchor="middle">stores the site's files</text>
+            <!-- DOM tree -->
+            <g id="dom-tree" opacity="0">
+              <line class="d-ink" x1="330" y1="228" x2="290" y2="262" /><line class="d-ink" x1="330" y1="228" x2="370" y2="262" />
+              <line class="d-ink" x1="370" y1="262" x2="345" y2="298" /><line class="d-ink" x1="370" y1="262" x2="400" y2="298" />
+              <rect class="d-node" x="305" y="216" width="50" height="24" rx="4" /><text class="d-sub" x="330" y="232" text-anchor="middle">html</text>
+              <rect class="d-node" x="265" y="250" width="50" height="24" rx="4" /><text class="d-sub" x="290" y="266" text-anchor="middle">head</text>
+              <rect class="d-node" x="345" y="250" width="50" height="24" rx="4" /><text class="d-sub" x="370" y="266" text-anchor="middle">body</text>
+              <rect class="d-node" x="325" y="286" width="40" height="24" rx="4" /><text class="d-sub" x="345" y="302" text-anchor="middle">h1</text>
+              <rect class="d-node" x="380" y="286" width="40" height="24" rx="4" /><text class="d-sub" x="400" y="302" text-anchor="middle">button</text>
+              <text class="d-sub" x="470" y="268" style="font-weight:700">← the DOM</text>
+            </g>
+            <!-- packet -->
+            <g id="packet" opacity="0">
+              <circle r="10" fill="#e4572e" stroke="#1b1a17" stroke-width="2" />
+              <circle id="pk-css" r="6" cx="-16" fill="#3a6ea5" stroke="#1b1a17" stroke-width="1.5" opacity="0" />
+              <circle id="pk-js" r="6" cx="-30" fill="#f6c945" stroke="#1b1a17" stroke-width="1.5" opacity="0" />
+              <text id="pk-label" y="-18" text-anchor="middle" class="d-text" style="font-size:12px"></text>
+            </g>
+          </svg>
+          <div class="journey-caption" id="j-caption">Press <b>Play</b> to start the journey.</div>
+        </div>
+
+        <h3>B. Dining room vs. kitchen</h3>
+        <p>A restaurant has two halves. Guests experience the <strong>dining room</strong>: the menu, the lights, the waiter. The <strong>kitchen</strong> stores ingredients and cooks — guests never go in. A website is the same: the <strong>frontend</strong> is the dining room (it runs in the visitor's browser), the <strong>backend</strong> is the kitchen (servers and databases somewhere else). This course is all dining room.</p>
+        <div class="widget">
+          <div class="widget-title">Sort it out <span class="tag tag-y">drag or tap</span></div>
+          <p class="muted" style="margin-top:0">Drag each card into the right half — or tap a card, then tap a box.</p>
+          <div class="sort-pool" id="sort-pool"></div>
+          <div class="buckets">
+            <div class="bucket" data-bucket="front"><h4>🍽 Frontend <span class="muted" style="font-size:.8rem;font-family:var(--body)">(dining room)</span></h4></div>
+            <div class="bucket" data-bucket="back"><h4>🔥 Backend <span class="muted" style="font-size:.8rem;font-family:var(--body)">(kitchen)</span></h4></div>
+          </div>
+          <div class="row" style="margin-top:.8rem"><button class="btn btn-sm btn-primary" id="sort-check">Check</button><button class="btn btn-sm" id="sort-reset">Reset</button></div>
+          <div class="feedback" id="sort-fb"></div>
+        </div>
+        <div class="aside">
+          <strong>Careful: frontend ≠ “just the pretty part”</strong>
+          A dark-mode switch that remembers your choice, a form that refuses a bad email, a cart that counts — that's logic. Frontend developers build real software; it just runs in the browser.
+        </div>
+
+        <h3>C. One house, three trades</h3>
+        <p>Building a web page is like building a house. Three trades, three jobs — and they always work in this order.</p>
+        <div class="analogy">
+          <div style="border-top-color:var(--html)"><h4>HTML = walls &amp; rooms</h4><p>What exists and what it is: a heading, a list, a button, an image. Structure and meaning.</p></div>
+          <div style="border-top-color:var(--css)"><h4>CSS = paint &amp; furniture</h4><p>How it looks: colours, fonts, spacing, layout, and how it rearranges on a phone.</p></div>
+          <div style="border-top-color:var(--js)"><h4>JS = wiring &amp; switches</h4><p>What it does: respond to clicks, count, check, remember, fetch new data.</p></div>
+        </div>
+
+        <div class="widget">
+          <div class="widget-title">X-ray lab: the café page <span class="tag tag-y">flip the switches</span></div>
+          <div class="switches">
+            <label class="switch"><input type="checkbox" id="sw-html" checked /> HTML</label>
+            <label class="switch"><input type="checkbox" id="sw-css" checked /> CSS</label>
+            <label class="switch"><input type="checkbox" id="sw-js" checked /> JavaScript</label>
+            <label class="switch" style="margin-left:auto"><input type="checkbox" id="sw-inspect" /> 🔍 Inspect mode</label>
+          </div>
+          <div class="xray-stage" id="xray">
+            <div class="cafe css" id="cafe">
+              <header><h4>Chai Point</h4><button id="night-btn">🌙 Night</button></header>
+              <ul>
+                <li><span>Masala chai — ₹40</span><button data-add>Add</button></li>
+                <li><span>Bun maska — ₹35</span><button data-add>Add</button></li>
+                <li><span>Samosa (2 pcs) — ₹30</span><button data-add>Add</button></li>
+              </ul>
+              <p class="cart">🛒 Items in order: <span id="cart-n">0</span></p>
+            </div>
+            <div class="xray-empty hidden" id="no-html">&lt;!-- no HTML --&gt;<br />Nothing to style, nothing to click.<br />Without HTML there is no page at all.</div>
+            <span class="xray-label" id="xray-label"></span>
+          </div>
+          <p class="note" id="xray-note">Everything is on. Try “Add”, try 🌙 — then start switching layers off.</p>
+        </div>
+      </section>
+
+      <!-- ============ 03 LAB ============ -->
+      <section class="beat" id="lab">
+        <div class="beat-head"><span class="n">03</span><h2>Lab</h2></div>
+        <p>Your first real web code. Edit the three tabs — the preview updates as you type. Complete the missions to earn XP.</p>
+        <div class="widget">
+          <div class="lab">
+            <div>
+              <div class="ed-tabs">
+                <button class="ed-tab h on" data-ed="html">HTML</button>
+                <button class="ed-tab c" data-ed="css">CSS</button>
+                <button class="ed-tab j" data-ed="js">JS</button>
+              </div>
+              <textarea class="editor" id="ed" spellcheck="false" aria-label="Code editor"></textarea>
+            </div>
+            <div>
+              <div class="row" style="margin-bottom:.4rem;justify-content:space-between"><strong style="font-family:var(--display)">Live preview</strong><span class="muted" id="lab-err" style="font-size:.85rem;color:var(--bad)"></span></div>
+              <iframe class="preview" id="preview" title="Live preview" sandbox="allow-scripts allow-same-origin"></iframe>
+            </div>
+          </div>
+          <ul class="missions" id="missions">
+            <li data-m="m1"><i></i><span><strong>Mission 1 · HTML:</strong> change the heading so it says your name.</span></li>
+            <li data-m="m2"><i></i><span><strong>Mission 2 · CSS:</strong> change the page's background colour.</span></li>
+            <li data-m="m3"><i></i><span><strong>Mission 3 · JS:</strong> make the button count clicks (hint is in the JS tab), then click it in the preview.</span></li>
+          </ul>
+          <div class="row" style="margin-top:.8rem"><button class="btn btn-sm" id="lab-reset">↺ Reset code</button><a class="btn btn-sm" href="../../../lab.html" id="lab-open">Open in Code Lab ↗</a></div>
+        </div>
+
+        <h3>Speed round: name that layer</h3>
+        <p>45 seconds. A feature appears — is it <b style="color:var(--html)">HTML</b>, <b style="color:var(--css)">CSS</b> or <b style="color:var(--js)">JS</b>? Use the buttons or press <code>H</code>, <code>C</code>, <code>J</code>.</p>
+        <div class="widget">
+          <div class="sprint-bar"><div id="sprint-time"></div></div>
+          <div class="sprint-card" id="sprint-card">Ready? Rule of thumb: <br />exists → HTML · looks → CSS · reacts → JS</div>
+          <div class="sprint-keys">
+            <button class="btn k-h" data-k="H" disabled>H · HTML</button>
+            <button class="btn k-c" data-k="C" disabled>C · CSS</button>
+            <button class="btn k-j" data-k="J" disabled>J · JS</button>
+          </div>
+          <div class="row" style="margin-top:.8rem"><button class="btn btn-primary btn-sm" id="sprint-start">Start the round</button><span id="sprint-score" class="muted"></span></div>
+          <div class="feedback" id="sprint-fb"></div>
+        </div>
+
+        <h3>Where this lesson sits</h3>
+        <div class="road" id="road"></div>
+      </section>
+
+      <!-- ============ 04 CHECKPOINT ============ -->
+      <section class="beat" id="checkpoint">
+        <div class="beat-head"><span class="n">04</span><h2>Checkpoint</h2></div>
+        <p class="muted">6 questions · pass with 4 · every answer explains itself.</p>
+        <div class="widget">
+          <form id="quiz"></form>
+          <div class="row" style="margin-top:1rem"><button class="btn btn-primary" id="quiz-submit">Check my answers</button><button class="btn hidden" id="quiz-retry">Try again</button></div>
+          <div class="score hidden" id="score"><b id="score-n"></b><div><div id="score-msg" style="font-weight:700"></div><div class="muted" id="score-best"></div></div></div>
+        </div>
+      </section>
+
+      <!-- ============ 05 KEEP ============ -->
+      <section class="beat" id="keep">
+        <div class="beat-head"><span class="n">05</span><h2>Keep</h2></div>
+        <h3 style="margin-top:0">Flashcards</h3>
+        <p class="muted">Tap a card to flip it. Flip all of them to tick this beat.</p>
+        <div class="flash" id="flash"><div class="flash-inner"><div class="flash-face front" id="flash-front"></div><div class="flash-face back" id="flash-back"></div></div></div>
+        <div class="flash-nav"><button class="btn btn-sm" id="flash-prev">‹ Prev</button><span class="muted" id="flash-count"></span><button class="btn btn-sm" id="flash-next">Next ›</button></div>
+
+        <div class="grid g2" style="margin-top:2rem">
+          <div class="widget" style="margin:0">
+            <div class="widget-title">My notes</div>
+            <textarea class="input" id="notes" rows="6" placeholder="Write what clicked for you today, in your own words…"></textarea>
+            <div class="muted" id="notes-saved" style="font-size:.85rem;margin-top:.3rem">Saved automatically.</div>
+          </div>
+          <div class="widget" style="margin:0">
+            <div class="widget-title">Ask a doubt</div>
+            <form id="doubt-form"><textarea class="input" name="q" rows="3" placeholder="Stuck on something? A teacher will reply on your dashboard." required></textarea>
+              <button class="btn btn-sm btn-primary" style="margin-top:.5rem">Send to teacher</button></form>
+            <ul class="list-plain" id="my-doubts" style="font-size:.92rem;margin-top:.6rem"></ul>
+          </div>
+        </div>
+
+        <div class="aside g">
+          <strong>Try at home (5 min)</strong>
+          On any website, press <code>Ctrl</code> + <code>U</code> to view its source. Find the <code>&lt;title&gt;</code> tag and one <code>&lt;link rel="stylesheet"&gt;</code>. That's the HTML the server sent in step 5 of the journey — the exact kind of file you'll write next.
+        </div>
+        <div class="aside y">
+          <strong>Go further</strong>
+          <a href="https://developer.mozilla.org/en-US/docs/Learn/Getting_started_with_the_web/How_the_Web_works" target="_blank" rel="noopener">MDN: How the web works</a> ·
+          <a href="https://roadmap.sh/frontend" target="_blank" rel="noopener">roadmap.sh frontend map</a> ·
+          <a href="https://developer.mozilla.org/en-US/docs/Web/API/Document_Object_Model/Introduction" target="_blank" rel="noopener">MDN: Introduction to the DOM</a>
+        </div>
+
+        <div class="card complete-card">
+          <div><h3 style="margin:0;color:var(--bg)">Done with lesson 1?</h3><span style="opacity:.75">Mark it complete for +50 XP. Next: Your Dev Kit (coming soon).</span></div>
+          <button class="btn btn-yellow" id="complete">✓ Mark complete</button>
+        </div>
+      </section>
+    </article>
+  </main>
+
+  <footer class="site-footer"></footer>
+  <script src="../../../assets/js/store.js"></script>
+  <script src="../../../assets/js/main.js"></script>
+  <script src="../../../assets/js/catalog.js"></script>
+  <script src="../../../assets/js/lessons/s0-l1.js"></script>
+</body>
+</html>

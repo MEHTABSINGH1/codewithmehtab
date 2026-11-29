@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Code Lab — Code with Mehtab</title>
+  <script>document.documentElement.dataset.theme = localStorage.getItem("cwm-theme") || "light";</script>
+  <link rel="stylesheet" href="assets/css/style.css" />
+  <link rel="stylesheet" href="assets/css/lesson.css" />
+  <style>
+    .lab-page { padding: 2rem 0 1rem; }
+    .lab-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .7rem; }
+    @media (max-width: 900px) { .lab-grid { grid-template-columns: 1fr; } }
+    .pane-label { font-family: var(--mono); font-size: .8rem; font-weight: 600; padding: .2rem .6rem; border: 2px solid var(--line); border-bottom: none; border-radius: 6px 6px 0 0; display: inline-block; }
+    .lab-grid .editor { height: 230px; border-radius: 0 6px 6px 6px; }
+    .out { display: grid; grid-template-columns: 2fr 1fr; gap: .7rem; margin-top: .9rem; }
+    @media (max-width: 900px) { .out { grid-template-columns: 1fr; } }
+    .lab-console { background: #1b1a17; color: #efe9dc; border: 2px solid var(--line); border-radius: 6px; font-family: var(--mono); font-size: .82rem; padding: .6rem; height: 330px; overflow: auto; }
+    .lab-console div { border-bottom: 1px solid #333; padding: .15rem 0; white-space: pre-wrap; }
+    .lab-console .e { color: #ff6b6b; }
+  </style>
+</head>
+<body>
+  <header class="site-header" data-root=""></header>
+  <main class="container lab-page">
+    <span class="eyebrow">// playground</span>
+    <h1 class="section-title" style="font-size:2.6rem">Code Lab</h1>
+    <p class="muted">Write HTML, CSS and JavaScript and see the result instantly. Start from a template, save your snippets, download them as a file.</p>
+    <div class="row" style="margin:1rem 0">
+      <select class="select" id="tpl" style="width:auto"><option value="">Start from a template…</option></select>
+      <button class="btn btn-sm btn-primary" id="run">▶ Run</button>
+      <label class="switch"><input type="checkbox" id="auto" checked /> Auto-run</label>
+      <input class="input" id="snip-name" placeholder="Snippet name" style="width:180px" />
+      <button class="btn btn-sm" id="save">Save</button>
+      <select class="select" id="snips" style="width:auto"><option value="">My snippets…</option></select>
+      <button class="btn btn-sm" id="download">⬇ Download .html</button>
+    </div>
+    <div class="lab-grid">
+      <div><span class="pane-label" style="background:var(--html);color:#fff">index.html</span><textarea class="editor" id="e-html" spellcheck="false" aria-label="HTML"></textarea></div>
+      <div><span class="pane-label" style="background:var(--css);color:#fff">style.css</span><textarea class="editor" id="e-css" spellcheck="false" aria-label="CSS"></textarea></div>
+      <div><span class="pane-label" style="background:var(--js);color:#1b1a17">script.js</span><textarea class="editor" id="e-js" spellcheck="false" aria-label="JavaScript"></textarea></div>
+    </div>
+    <div class="out">
+      <iframe class="preview" id="frame" style="height:330px" title="Preview" sandbox="allow-scripts allow-modals"></iframe>
+      <div><span class="pane-label">console</span><div class="lab-console" id="console"></div></div>
+    </div>
+  </main>
+  <footer class="site-footer"></footer>
+  <script src="assets/js/store.js"></script>
+  <script src="assets/js/main.js"></script>
+  <script>
+    const T = {
+      "Blank page": { html: "<h1>New page</h1>", css: "body { font-family: sans-serif; padding: 24px; }", js: "console.log('Hello from script.js');" },
+      "Profile card": {
+        html: `<article class="card">\n  <div class="pic">MS</div>\n  <h2>Your Name</h2>\n  <p>Frontend learner</p>\n  <a href="#">View projects</a>\n</article>`,
+        css: `body { display:grid; place-items:center; min-height:100vh; margin:0; background:#f5f1e8; font-family:sans-serif; }\n.card { background:#fff; border:2px solid #1b1a17; box-shadow:5px 5px 0 #1b1a17; padding:24px; text-align:center; border-radius:8px; }\n.pic { width:72px; height:72px; border-radius:50%; background:#f6c945; display:grid; place-items:center; margin:auto; font-weight:800; border:2px solid #1b1a17; }\na { color:#e4572e; font-weight:700; }`,
+        js: "// Try: change the name when the card is clicked\ndocument.querySelector('.card').addEventListener('click', () => {\n  console.log('card clicked!');\n});",
+      },
+      "Click counter": {
+        html: `<h1 id="n">0</h1>\n<button id="plus">+1</button>\n<button id="reset">Reset</button>`,
+        css: "body { font-family:sans-serif; text-align:center; padding:40px; }\nh1 { font-size:80px; margin:0; }\nbutton { font-size:18px; padding:8px 16px; margin:4px; }",
+        js: "let n = 0;\nconst out = document.getElementById('n');\ndocument.getElementById('plus').onclick = () => { n++; out.textContent = n; console.log('n =', n); };\ndocument.getElementById('reset').onclick = () => { n = 0; out.textContent = n; };",
+      },
+      "To-do list": {
+        html: `<h2>My tasks</h2>\n<form id="f"><input id="t" placeholder="New task" /> <button>Add</button></form>\n<ul id="list"></ul>`,
+        css: "body { font-family:sans-serif; padding:24px; max-width:420px; }\nli { cursor:pointer; padding:4px 0; }\nli.done { text-decoration:line-through; color:#999; }",
+        js: "const list = document.getElementById('list');\ndocument.getElementById('f').onsubmit = (e) => {\n  e.preventDefault();\n  const input = document.getElementById('t');\n  if (!input.value.trim()) return;\n  const li = document.createElement('li');\n  li.textContent = input.value;\n  li.onclick = () => li.classList.toggle('done');\n  list.appendChild(li);\n  input.value = '';\n};",
+      },
+    };
+    const E = { html: document.getElementById("e-html"), css: document.getElementById("e-css"), js: document.getElementById("e-js") };
+    const frame = document.getElementById("frame"), con = document.getElementById("console");
+    const userKey = "cwm-snips-" + (CWM.auth.current()?.id || "guest");
+    const get = () => ({ html: E.html.value, css: E.css.value, js: E.js.value });
+    const set = (c) => { E.html.value = c.html; E.css.value = c.css; E.js.value = c.js; run(); };
+    const page = (c, withConsole = true) => `<!doctype html><html><head><meta charset="utf-8"><style>${c.css}</style></head><body>${c.html}` +
+      (withConsole ? `<script>["log","warn","error","info"].forEach(function(k){var o=console[k];console[k]=function(){parent.postMessage({lab:k,msg:[].map.call(arguments,function(a){try{return typeof a==="object"?JSON.stringify(a):String(a)}catch(e){return String(a)}}).join(" ")},"*");o.apply(console,arguments)}});window.onerror=function(m,s,l){parent.postMessage({lab:"error",msg:m+" (line "+l+")"},"*")};<\/script>` : "") +
+      `<script>${c.js.replace(/<\/script/gi, "<\\/script")}<\/script></body></html>`;
+    function run() { con.innerHTML = ""; frame.srcdoc = page(get()); localStorage.setItem("cwm-lab-code", JSON.stringify(get())); }
+    window.addEventListener("message", (e) => {
+      if (!e.data?.lab) return;
+      const d = document.createElement("div");
+      d.className = e.data.lab === "error" ? "e" : ""; d.textContent = "› " + e.data.msg;
+      con.appendChild(d); con.scrollTop = con.scrollHeight;
+    });
+    let t;
+    Object.values(E).forEach((ed) => {
+      ed.oninput = () => { if (document.getElementById("auto").checked) { clearTimeout(t); t = setTimeout(run, 500); } };
+      ed.onkeydown = (e) => { if (e.key === "Tab") { e.preventDefault(); ed.setRangeText("  ", ed.selectionStart, ed.selectionEnd, "end"); } };
+    });
+    document.getElementById("run").onclick = run;
+
+    const tpl = document.getElementById("tpl");
+    Object.keys(T).forEach((k) => tpl.add(new Option(k, k)));
+    tpl.onchange = () => { if (tpl.value) set(T[tpl.value]); tpl.value = ""; };
+
+    const snips = () => JSON.parse(localStorage.getItem(userKey) || "{}");
+    const drawSnips = () => { const s = document.getElementById("snips"); s.length = 1; Object.keys(snips()).forEach((k) => s.add(new Option(k, k))); };
+    document.getElementById("save").onclick = () => {
+      const name = document.getElementById("snip-name").value.trim() || "Untitled " + new Date().toLocaleTimeString();
+      localStorage.setItem(userKey, JSON.stringify({ ...snips(), [name]: get() }));
+      drawSnips(); CWM.toast("Saved “" + name + "”");
+      CWM.progress.award("lab-first-save", 10, "First snippet saved");
+    };
+    document.getElementById("snips").onchange = (e) => { if (e.target.value) set(snips()[e.target.value]); };
+    document.getElementById("download").onclick = () => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([page(get(), false)], { type: "text/html" }));
+      a.download = (document.getElementById("snip-name").value.trim() || "my-page").replace(/\s+/g, "-") + ".html";
+      a.click();
+    };
+
+    drawSnips();
+    set(JSON.parse(localStorage.getItem("cwm-lab-code") || "null") || T["Profile card"]);
+  </script>
+</body>
+</html>

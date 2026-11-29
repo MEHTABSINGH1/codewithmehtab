@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Frontend Engineering — Code with Mehtab</title>
+  <script>document.documentElement.dataset.theme = localStorage.getItem("cwm-theme") || "light";</script>
+  <link rel="stylesheet" href="../../assets/css/style.css" />
+</head>
+<body>
+  <header class="site-header" data-root="../../"></header>
+  <main class="container">
+    <section class="course-head">
+      <div>
+        <div class="breadcrumb"><a href="../../index.html">Home</a> / <a href="../index.html">Courses</a> / Frontend Engineering</div>
+        <h1>Frontend Engineering</h1>
+        <p class="muted" style="font-size:1.1rem;max-width:600px">Eight stages from “what is a website?” to a production Next.js app. Each stage ends with a <span class="hl">build</span> you deploy and add to your GitHub.</p>
+      </div>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;font-weight:700"><span>Your progress</span><span id="p-text"></span></div>
+        <div class="meter" style="margin:.6rem 0"><div id="p-fill"></div></div>
+        <a class="btn btn-primary" id="resume" style="width:100%" href="lessons/s0-l1-how-the-web-works.html">Start Stage 0</a>
+      </div>
+    </section>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="route">The route</button>
+      <button class="tab" data-tab="builds">Builds</button>
+      <button class="tab" data-tab="about">About this course</button>
+    </div>
+
+    <section class="tab-panel active" id="tab-route"><div class="route" id="route"></div></section>
+
+    <section class="tab-panel" id="tab-builds"><div class="grid g3" id="builds"></div></section>
+
+    <section class="tab-panel" id="tab-about">
+      <div class="grid g2">
+        <div class="card">
+          <h3 style="margin-top:0">You'll be able to</h3>
+          <ul>
+            <li>Write semantic, accessible HTML and responsive CSS without a template.</li>
+            <li>Think in JavaScript: data, logic, functions, the DOM and events.</li>
+            <li>Pull live data from APIs and handle loading and errors gracefully.</li>
+            <li>Use TypeScript to catch mistakes before your users do.</li>
+            <li>Build component-based apps in React and Next.js.</li>
+            <li>Measure and improve performance, SEO and accessibility.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3 style="margin-top:0">Who it's for</h3>
+          <p>Total beginners and self-taught devs with gaps. If you can use a browser, you're ready.</p>
+          <h3>How it's taught</h3>
+          <p class="muted">Each lesson: a short video, clickable explanations, a live code lab, a checkpoint quiz with explanations, and flashcards to keep it.</p>
+          <h3>Instructor</h3>
+          <p><strong>Mehtab Singh</strong> <span class="muted">— frontend developer and teacher</span></p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer"></footer>
+  <script src="../../assets/js/store.js"></script>
+  <script src="../../assets/js/main.js"></script>
+  <script src="../../assets/js/catalog.js"></script>
+  <script>
+    const { progress } = CWM;
+    const stages = frontendStages();
+    let total = 0, done = 0, resume = null;
+    const route = document.getElementById("route");
+    stages.forEach((s, i) => {
+      const d = s.lessons.filter((l) => progress.isDone(l.id)).length;
+      total += s.lessons.length; done += d;
+      const el = document.createElement("div");
+      el.className = "stage" + (i === 0 ? " open" : "") + (d === s.lessons.length ? " complete" : "");
+      el.innerHTML = `
+        <span class="stage-dot">${s.n}</span>
+        <div class="stage-card">
+          <button class="stage-head"><span><span class="eyebrow">Stage ${s.n}</span><h3>${s.title}</h3><p>${s.sub}</p></span>
+            <span class="right">${d}/${s.lessons.length} done<br />▾</span></button>
+          <div class="stage-body">
+            ${s.lessons.map((l, j) => {
+              const isDone = progress.isDone(l.id);
+              if (l.href && !isDone && !resume) resume = l;
+              const kind = l.optional ? '<span class="tag tag-soon kind">optional</span>' : l.custom ? '<span class="tag tag-b kind">new</span>' : "";
+              const st = isDone ? '<span class="st done-mark">✓ done</span>' : l.href ? `<span class="st"><span class="tag tag-o">open</span> ${l.mins ? l.mins + " min" : ""}</span>` : '<span class="st">soon</span>';
+              const inner = `<span class="lid">${s.n}.${j + 1}</span><span>${l.title} ${kind}</span>${st}`;
+              return l.href ? `<a class="lesson-row" href="${l.href}">${inner}</a>` : `<div class="lesson-row locked">${inner}</div>`;
+            }).join("")}
+            <div class="build-box"><span class="tag" style="background:#1b1a17;color:#fff;border-color:#1b1a17">Build</span><b>${s.build}</b></div>
+          </div>
+        </div>`;
+      el.querySelector(".stage-head").onclick = () => el.classList.toggle("open");
+      route.appendChild(el);
+    });
+    document.getElementById("p-text").textContent = `${done}/${total}`;
+    document.getElementById("p-fill").style.width = (done / total) * 100 + "%";
+    if (resume && done) { const r = document.getElementById("resume"); r.textContent = "Resume: " + resume.title; r.href = resume.href; }
+
+    const colors = ["#f6c945", "#f4a3b4", "#9cc3e6", "#a7c4a0", "#f6c945", "#f4a3b4", "#9cc3e6", "#a7c4a0"];
+    document.getElementById("builds").innerHTML = stages.map((s, i) => {
+      const [name, desc] = s.build.split(" — ");
+      return `<div class="card course-card"><div class="course-cover" style="background:${colors[i]};height:90px"><big>${s.n}</big>Stage ${s.n}</div><h3>${name}</h3><p>${desc || ""}</p></div>`;
+    }).join("");
+
+    document.querySelectorAll(".tab").forEach((t) => (t.onclick = () => {
+      document.querySelectorAll(".tab, .tab-panel").forEach((x) => x.classList.remove("active"));
+      t.classList.add("active"); document.getElementById("tab-" + t.dataset.tab).classList.add("active");
+    }));
+  </script>
+</body>
+</html>

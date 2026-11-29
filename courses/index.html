@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Courses — Code with Mehtab</title>
+  <script>document.documentElement.dataset.theme = localStorage.getItem("cwm-theme") || "light";</script>
+  <link rel="stylesheet" href="../assets/css/style.css" />
+</head>
+<body>
+  <header class="site-header" data-root="../"></header>
+  <main class="container">
+    <section style="padding:3rem 0 0">
+      <div class="breadcrumb"><a href="../index.html">Home</a> / Courses</div>
+      <h1 class="section-title" style="font-size:clamp(2.2rem,5vw,3.4rem)">Courses</h1>
+      <p class="muted" style="max-width:620px">Every course follows the same rhythm: watch → explore → lab → checkpoint → keep. Start free, no card needed.</p>
+      <div class="filters">
+        <button class="chip-btn on" data-f="all">All</button>
+        <button class="chip-btn" data-f="Web">Web</button>
+        <button class="chip-btn" data-f="CS">Computer Science</button>
+        <button class="chip-btn" data-f="Design">Design</button>
+        <button class="chip-btn" data-f="live">Live now</button>
+        <input class="input search" id="search" placeholder="Search courses…" />
+      </div>
+    </section>
+    <div class="grid g3" id="course-grid"></div>
+    <p class="empty hidden" id="no-results">No courses match that search.</p>
+  </main>
+  <footer class="site-footer"></footer>
+  <script src="../assets/js/store.js"></script>
+  <script src="../assets/js/main.js"></script>
+  <script src="../assets/js/catalog.js"></script>
+  <script>
+    const st = CWM.data.db().courseStatus;
+    let filter = "all", q = "";
+    const grid = document.getElementById("course-grid");
+    const frontTotal = frontendStages().reduce((a, s) => a + s.lessons.length, 0);
+    const frontDone = frontendStages().reduce((a, s) => a + s.lessons.filter((l) => CWM.progress.isDone(l.id)).length, 0);
+    function draw() {
+      const list = CATALOG.filter((c) => {
+        const live = st[c.id] === "live" && c.href;
+        if (filter === "live" && !live) return false;
+        if (!["all", "live"].includes(filter) && c.tag !== filter) return false;
+        return (c.title + c.blurb).toLowerCase().includes(q);
+      });
+      grid.innerHTML = list.map((c) => {
+        const live = st[c.id] === "live" && c.href;
+        const prog = c.id === "frontend" && frontDone ? `<div class="meter" style="margin-top:.4rem"><div style="width:${(frontDone / frontTotal) * 100}%"></div></div><span class="muted" style="font-size:.82rem">${frontDone}/${frontTotal} done</span>` : "";
+        return `<${live ? `a href="${c.href}"` : "div"} class="card course-card ${live ? "" : "soon"}">
+          <div class="course-cover" style="background:${c.color}"><big>${c.glyph}</big>${c.tag}</div>
+          <div><span class="tag ${live ? "tag-live" : "tag-soon"}">${live ? "Live" : "Coming soon"}</span> <span class="tag">${c.level}</span></div>
+          <h3>${c.title}</h3><p>${c.blurb}</p>${prog}
+          <div class="course-meta"><span>⏱ ~${c.hours} hrs</span>${c.id === "frontend" ? `<span>${frontTotal} lessons</span><span>8 builds</span>` : ""}</div>
+        </${live ? "a" : "div"}>`;
+      }).join("");
+      document.getElementById("no-results").classList.toggle("hidden", list.length > 0);
+    }
+    document.querySelectorAll(".chip-btn").forEach((b) => (b.onclick = () => {
+      filter = b.dataset.f; document.querySelectorAll(".chip-btn").forEach((x) => x.classList.toggle("on", x === b)); draw();
+    }));
+    document.getElementById("search").oninput = (e) => { q = e.target.value.toLowerCase(); draw(); };
+    draw();
+  </script>
+</body>
+</html>
