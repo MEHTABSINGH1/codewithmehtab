@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Code with Mehtab — only signed-in Google accounts on the members list get in.
+// Code with Mehtab: only signed-in Google accounts on the members list get in.
 // The owner (teacher) is hard-coded; everyone else needs a document in /members/{email}.
 service cloud.firestore {
   match /databases/{database}/documents {
