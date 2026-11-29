@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Frontend Engineering — Code with Mehtab</title>
-  <script>document.documentElement.dataset.theme = localStorage.getItem("cwm-theme") || "light";</script>
+  <script>document.documentElement.dataset.theme = localStorage.getItem("cwm-theme") || "light"; document.documentElement.classList.add("cwm-loading");</script>
   <link rel="stylesheet" href="../../assets/css/style.css" />
 </head>
 <body>
@@ -58,10 +58,15 @@
     </section>
   </main>
   <footer class="site-footer"></footer>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="../../assets/js/firebase-config.js"></script>
   <script src="../../assets/js/store.js"></script>
   <script src="../../assets/js/main.js"></script>
   <script src="../../assets/js/catalog.js"></script>
   <script>
+    CWM.ready.then(() => {
     const { progress } = CWM;
     const stages = frontendStages();
     let total = 0, done = 0, resume = null;
@@ -105,6 +110,7 @@
       document.querySelectorAll(".tab, .tab-panel").forEach((x) => x.classList.remove("active"));
       t.classList.add("active"); document.getElementById("tab-" + t.dataset.tab).classList.add("active");
     }));
+      });
   </script>
 </body>
 </html>

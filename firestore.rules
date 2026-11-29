@@ -1,0 +1,51 @@
+rules_version = '2';
+
+// Code with Mehtab — only signed-in Google accounts on the members list get in.
+// The owner (teacher) is hard-coded; everyone else needs a document in /members/{email}.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function myEmail()  { return request.auth.token.email.lower(); }
+    function isOwner()  { return signedIn() && myEmail() == 'codewithmehtab70@gmail.com'; }
+    function memberDoc() { return /databases/$(database)/documents/members/$(myEmail()); }
+    function isMember() { return isOwner() || (signedIn() && exists(memberDoc())); }
+    function isTeacher() { return isOwner() || (isMember() && get(memberDoc()).data.role == 'teacher'); }
+
+    // Who may sign in, and as what. Teachers manage it.
+    match /members/{email} {
+      allow read: if isTeacher() || (signedIn() && email == myEmail());
+      allow write: if isTeacher();
+    }
+
+    // One progress document per person, keyed by email. Teachers read everyone's.
+    match /progress/{email} {
+      allow read: if isTeacher() || (isMember() && email == myEmail());
+      allow write: if isMember() && email == myEmail();
+    }
+
+    // Doubts: students create and read their own; teachers read all and answer.
+    match /doubts/{id} {
+      allow read: if isTeacher() || (isMember() && resource.data.email == myEmail());
+      allow create: if isMember() && request.resource.data.email == myEmail() && request.resource.data.answer == '';
+      allow update, delete: if isTeacher();
+    }
+
+    // Activity feed: everyone writes their own events; only teachers read it.
+    match /activity/{id} {
+      allow read: if isTeacher();
+      allow create: if isMember() && request.resource.data.email == myEmail();
+      allow update, delete: if false;
+    }
+
+    match /announcements/{id} {
+      allow read: if isMember();
+      allow write: if isTeacher();
+    }
+
+    match /site/{doc} {
+      allow read: if isMember();
+      allow write: if isTeacher();
+    }
+  }
+}

@@ -1,5 +1,5 @@
 /* Stage 0 · Lesson 1 — How the Web Works: interactive pieces */
-(function () {
+CWM.ready.then(function () {
   const L = "s0-l1";
   const { progress, data } = CWM;
   const $ = (s, r = document) => r.querySelector(s);
@@ -24,15 +24,16 @@
       p.querySelector("i").textContent = ok ? "✓" : "";
     });
     const xp = progress.xp();
-    $("#xp-now").textContent = `${xp} XP · Lv ${progress.level(xp)}${CWM.auth.current() ? "" : " · guest"}`;
+    $("#xp-now").textContent = `${xp} XP · Lv ${progress.level(xp)}`;
   }
   const award = (k, amt, label) => { progress.award(k, amt, label); refresh(); };
   refresh();
+  CWM.track("open", { lessonId: L });
 
   /* ---------- 01 Watch ---------- */
   const video = $("#lecture");
   video.addEventListener("error", () => { video.classList.add("hidden"); $("#video-fallback").classList.remove("hidden"); });
-  video.addEventListener("ended", () => award(`watch-${L}`, 20, "Lecture watched"));
+  video.addEventListener("ended", () => { CWM.track("video", { lessonId: L }); award(`watch-${L}`, 20, "Lecture watched"); });
   $("#mark-watched").onclick = () => award(`watch-${L}`, 20, "Lecture watched");
 
   /* ---------- 02A Journey ---------- */
@@ -311,7 +312,7 @@
         if (p !== x.c) labels[p].classList.add("wrong"); else score++;
         $$("input", q).forEach((inp) => (inp.disabled = true));
       });
-      progress.setQuiz(L, score);
+      progress.setQuiz(L, score, QS.length);
       const pass = score >= 4;
       if (pass) award(`quiz-pass-${L}`, 30, "Checkpoint passed");
       if (score === QS.length) award(`quiz-perfect-${L}`, 20, "Perfect score");
@@ -360,22 +361,23 @@
       t = setTimeout(() => { progress.setNote(L, notes.value); $("#notes-saved").textContent = "Saved."; if (notes.value.trim().length > 20) award(`note-${L}`, 10, "Note taker"); }, 500);
     };
 
-    const list = $("#my-doubts"), me = () => CWM.auth.current()?.id || "guest";
+    const list = $("#my-doubts"), me = () => CWM.auth.current().email;
     const drawDoubts = () => {
-      list.innerHTML = data.db().doubts.filter((d) => d.lessonId === L && d.userId === me()).map((d) =>
+      list.innerHTML = data.db().doubts.filter((d) => d.lessonId === L && d.email === me()).map((d) =>
         `<li><strong>Q:</strong> ${esc(d.text)}<br />${d.answer ? `<span style="color:var(--ok)"><strong>A:</strong> ${esc(d.answer)}</span>` : '<span class="muted">Waiting for a teacher…</span>'}</li>`).join("");
     };
     $("#doubt-form").onsubmit = (e) => {
       e.preventDefault();
       const f = e.target;
-      data.askDoubt(L, f.q.value.trim()); f.reset(); drawDoubts();
-      CWM.toast(CWM.auth.current() ? "Sent! Replies show here and on your dashboard." : "Sent! Log in to see replies on your dashboard.");
+      data.askDoubt(L, f.q.value.trim()).then(() => CWM.toast("Sent to your teacher! Replies show here and on your dashboard."), () => CWM.toast("Couldn't send — check your connection"));
+      f.reset();
     };
     drawDoubts();
+    CWM.onChange(drawDoubts);
 
     const btn = $("#complete");
     const paint = () => { const d = progress.isDone(L); btn.textContent = d ? "✓ Completed (undo)" : "✓ Mark complete"; };
     btn.onclick = () => { progress.setDone(L, !progress.isDone(L)); paint(); refresh(); };
     paint();
   })();
-})();
+});

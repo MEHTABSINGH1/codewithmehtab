@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Courses — Code with Mehtab</title>
-  <script>document.documentElement.dataset.theme = localStorage.getItem("cwm-theme") || "light";</script>
+  <script>document.documentElement.dataset.theme = localStorage.getItem("cwm-theme") || "light"; document.documentElement.classList.add("cwm-loading");</script>
   <link rel="stylesheet" href="../assets/css/style.css" />
 </head>
 <body>
@@ -27,10 +27,15 @@
     <p class="empty hidden" id="no-results">No courses match that search.</p>
   </main>
   <footer class="site-footer"></footer>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="../assets/js/firebase-config.js"></script>
   <script src="../assets/js/store.js"></script>
   <script src="../assets/js/main.js"></script>
   <script src="../assets/js/catalog.js"></script>
   <script>
+    CWM.ready.then(() => {
     const st = CWM.data.db().courseStatus;
     let filter = "all", q = "";
     const grid = document.getElementById("course-grid");
@@ -60,6 +65,7 @@
     }));
     document.getElementById("search").oninput = (e) => { q = e.target.value.toLowerCase(); draw(); };
     draw();
+      });
   </script>
 </body>
 </html>

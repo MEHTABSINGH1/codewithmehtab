@@ -1,160 +1,261 @@
 /* =========================================================
-   Code with Mehtab — browser data store (PROTOTYPE)
-   Everything lives in localStorage on this device.
-   For a real launch, swap these functions for a backend
-   (e.g. Firebase / Supabase) — the rest of the site only
-   talks to window.CWM, so pages don't need to change.
+   Code with Mehtab — data layer (Firebase)
+   - Google sign-in only; access limited to the members list.
+   - Firestore holds members, progress, doubts, activity,
+     announcements and site settings. Security rules live in
+     firestore.rules at the project root.
+   Pages talk only to window.CWM and wait for CWM.ready.
    ========================================================= */
 (function () {
-  const DB_KEY = "cwm-db-v2";
-  const SESSION_KEY = "cwm-session";
-  const now = () => new Date().toISOString();
-  const uid = (p) => p + "-" + Math.random().toString(36).slice(2, 9);
-
-  const seed = () => ({
-    users: [
-      { id: "u-admin", name: "Mehtab Singh", email: "admin@demo.local", role: "admin", demo: true, created: now() },
-      { id: "u-teacher", name: "Demo Teacher", email: "teacher@demo.local", role: "teacher", demo: true, created: now() },
-      { id: "u-student", name: "Demo Student", email: "student@demo.local", role: "student", demo: true, created: now() },
-    ],
-    announcements: [
-      { id: "a1", by: "Mehtab Singh", text: "Welcome to Code with Mehtab! Stage 0 · Lesson 1 is live — start there.", at: now() },
-    ],
-    courseStatus: { frontend: "live", backend: "soon", dsa: "soon", uiux: "soon" },
-    customLessons: [], // added by teachers: { id, stage, title, kind }
-    progress: {}, // userId -> { lessons: {lessonId: {done, quizBest}}, xp: {key: amount}, days: [YYYY-MM-DD], notes: {lessonId: text} }
-    doubts: [], // { id, userId, userName, lessonId, text, answer, answeredBy, at }
-    log: [],
-  });
-
-  const load = () => {
-    try { return JSON.parse(localStorage.getItem(DB_KEY)) || seed(); } catch { return seed(); }
+  // The owner is always a teacher and seeds the first members on first sign-in.
+  const OWNER = "codewithmehtab70@gmail.com";
+  const SEED_MEMBERS = {
+    "rohith56847@gmail.com": "student",
+    "msrandhawa760@gmail.com": "student",
   };
-  let db = load();
-  const save = () => localStorage.setItem(DB_KEY, JSON.stringify(db));
-  if (!localStorage.getItem(DB_KEY)) save();
-  const log = (text) => { db.log.unshift({ text, at: now() }); db.log = db.log.slice(0, 50); };
 
-  async function hash(pw, salt) {
-    const data = new TextEncoder().encode(salt + ":" + pw);
-    const buf = await crypto.subtle.digest("SHA-256", data);
-    return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const root = document.querySelector(".site-header")?.dataset.root ?? "";
+  const onLoginPage = /\/login\.html$/.test(location.pathname);
+  const now = () => new Date().toISOString();
+  const today = () => new Date().toISOString().slice(0, 10);
+  const listeners = new Set();
+  let emitTimer;
+  const emit = () => {
+    clearTimeout(emitTimer);
+    emitTimer = setTimeout(() => listeners.forEach((f) => { try { f(); } catch (e) { console.error(e); } }), 60);
+  };
+
+  const cfg = window.FIREBASE_CONFIG;
+  const configured = !!(cfg && cfg.apiKey && window.firebase);
+  let fauth = null, fs = null;
+  if (configured) {
+    firebase.initializeApp(cfg);
+    fauth = firebase.auth();
+    fs = firebase.firestore();
   }
 
-  /* ---------- auth ---------- */
-  const auth = {
-    current() {
-      const id = localStorage.getItem(SESSION_KEY);
-      return db.users.find((u) => u.id === id) || null;
-    },
-    async signup({ name, email, password, role = "student" }) {
-      email = email.trim().toLowerCase();
-      if (!name.trim() || !email || password.length < 6) throw new Error("Fill every field. Password needs at least 6 characters.");
-      if (db.users.some((u) => u.email === email)) throw new Error("An account with this email already exists.");
-      const salt = uid("s");
-      const user = { id: uid("u"), name: name.trim(), email, role, salt, pass: await hash(password, salt), created: now() };
-      db.users.push(user);
-      log(`${user.name} joined as ${role}`);
-      save();
-      return user;
-    },
-    async login(email, password, role) {
-      email = email.trim().toLowerCase();
-      const u = db.users.find((x) => x.email === email);
-      if (!u || u.demo || u.pass !== (await hash(password, u.salt))) throw new Error("Email or password is incorrect.");
-      if (role && u.role !== role) throw new Error(`This account is a ${u.role} account — pick “${u.role}” above.`);
-      localStorage.setItem(SESSION_KEY, u.id);
-      auth.touch();
-      return u;
-    },
-    loginDemo(role) {
-      const u = db.users.find((x) => x.demo && x.role === role);
-      localStorage.setItem(SESSION_KEY, u.id);
-      auth.touch();
-      return u;
-    },
-    logout() { localStorage.removeItem(SESSION_KEY); },
-    touch() {
-      const u = auth.current();
-      if (!u) return;
-      const p = prog(u.id), today = new Date().toISOString().slice(0, 10);
-      if (!p.days.includes(today)) { p.days.push(today); save(); }
-    },
-    /** Redirects to login if the visitor isn't one of `roles`. */
-    require(roles, root = "") {
-      const u = auth.current();
-      if (!u || (roles && !roles.includes(u.role))) {
-        location.href = root + "login.html?next=" + encodeURIComponent(location.pathname);
-        return null;
+  const cache = {
+    members: {},
+    progress: {},
+    doubts: [],
+    activity: [],
+    announcements: [],
+    site: { courseStatus: { frontend: "live", backend: "soon", dsa: "soon", uiux: "soon" }, customLessons: [] },
+  };
+  let me = null; // { id (= email), email, name, role, photo }
+  const unsubs = [];
+  const live = (q, fn) => unsubs.push(q.onSnapshot((snap) => { if (me) fn(snap); }, console.error));
+
+  const blank = (email, name) => ({ email, name, lessons: {}, xp: {}, days: [], notes: {}, updatedAt: null });
+
+  /* ---------- writes ---------- */
+  let saveTimer;
+  function flush() {
+    if (!me || !fs) return;
+    clearTimeout(saveTimer);
+    const p = cache.progress[me.id];
+    p.updatedAt = now();
+    fs.collection("progress").doc(me.id).set(p).catch(console.error);
+  }
+  function saveMine() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(flush, 700);
+  }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
+
+  function track(type, detail = {}) {
+    if (!me || !fs) return;
+    fs.collection("activity").add({ email: me.email, name: me.name, role: me.role, type, ...detail, at: now() }).catch(console.error);
+  }
+
+  /* ---------- load ---------- */
+  async function seedMembers() {
+    const batch = fs.batch();
+    let n = 0;
+    for (const [email, role] of Object.entries(SEED_MEMBERS)) {
+      const ref = fs.collection("members").doc(email);
+      if (!(await ref.get()).exists) { batch.set(ref, { role, addedAt: now(), addedBy: me.email }); n++; }
+    }
+    if (n) await batch.commit();
+  }
+
+  async function loadData() {
+    const teacher = me.role === "teacher";
+    if (me.email === OWNER) await seedMembers();
+    const [site, mine] = await Promise.all([fs.collection("site").doc("config").get(), fs.collection("progress").doc(me.id).get()]);
+    if (site.exists) Object.assign(cache.site, site.data());
+    const p = (cache.progress[me.id] = { ...blank(me.email, me.name), ...(mine.exists ? mine.data() : {}) });
+    p.name = me.name;
+    p.photo = me.photo;
+    if (!p.days.includes(today())) p.days.push(today());
+    flush();
+
+    live(fs.collection("announcements").orderBy("at", "desc").limit(30), (s) => {
+      cache.announcements = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+      emit();
+    });
+    live(fs.collection("site").doc("config"), (d) => { if (d.exists) Object.assign(cache.site, d.data()); emit(); });
+
+    if (teacher) {
+      live(fs.collection("members"), (s) => {
+        cache.members = {};
+        s.docs.forEach((d) => (cache.members[d.id] = { id: d.id, email: d.id, ...d.data() }));
+        emit();
+      });
+      live(fs.collection("progress"), (s) => {
+        s.docs.forEach((d) => { if (d.id !== me.id) cache.progress[d.id] = { ...blank(d.id, d.id), ...d.data() }; });
+        emit();
+      });
+      live(fs.collection("doubts").orderBy("at", "desc").limit(300), (s) => {
+        cache.doubts = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+        emit();
+      });
+      live(fs.collection("activity").orderBy("at", "desc").limit(300), (s) => {
+        cache.activity = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+        emit();
+      });
+    } else {
+      live(fs.collection("doubts").where("email", "==", me.email), (s) => {
+        cache.doubts = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => b.at.localeCompare(a.at));
+        emit();
+      });
+    }
+  }
+
+  /* ---------- auth + gate ---------- */
+  const ready = new Promise((resolve) => {
+    const open = () => { document.documentElement.classList.remove("cwm-loading"); resolve(); };
+    const toLogin = () => location.replace(root + "login.html?next=" + encodeURIComponent(location.pathname + location.hash));
+    if (!configured) { onLoginPage ? open() : toLogin(); return; }
+    let settled = false;
+    fauth.onAuthStateChanged(async (u) => {
+      if (settled) return;
+      if (!u) { settled = true; onLoginPage ? open() : toLogin(); return; }
+      const email = (u.email || "").toLowerCase();
+      let role = null;
+      try {
+        if (email === OWNER) role = "teacher";
+        else {
+          const m = await fs.collection("members").doc(email).get();
+          if (m.exists) role = m.data().role;
+        }
+      } catch (e) { console.error(e); }
+      settled = true;
+      if (!role) {
+        sessionStorage.setItem("cwm-denied", email);
+        await fauth.signOut();
+        onLoginPage ? open() : toLogin();
+        return;
       }
-      return u;
+      me = { id: email, email, name: u.displayName || email.split("@")[0], role, photo: u.photoURL || "" };
+      try { await loadData(); } catch (e) { console.error(e); }
+      open();
+    });
+  });
+
+  const auth = {
+    configured,
+    current: () => me,
+    async google() {
+      const provider = new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      sessionStorage.removeItem("cwm-denied");
+      await fauth.signInWithPopup(provider);
+    },
+    async logout() { flush(); unsubs.splice(0).forEach((u) => { try { u(); } catch (e) {} }); me = null; await fauth.signOut(); },
+    touch() {},
+    /** Sends anyone without one of `roles` back to their dashboard. */
+    require(roles, r = root) {
+      if (!me) { location.replace(r + "login.html"); return null; }
+      if (roles && !roles.includes(me.role)) { location.replace(r + "dashboard.html"); return null; }
+      return me;
     },
   };
 
   /* ---------- progress / XP ---------- */
-  function prog(userId) {
-    db.progress[userId] ||= { lessons: {}, xp: {}, days: [], notes: {} };
-    return db.progress[userId];
-  }
-  const me = () => auth.current();
-  const GUEST = "guest";
-  const pid = () => (me() ? me().id : GUEST);
-
+  const mine = () => cache.progress[me?.id] || blank("", "");
+  const of = (id) => (id ? cache.progress[id] || blank(id, id) : mine());
   const progress = {
-    of: (userId) => prog(userId || pid()),
-    isDone: (lessonId, userId) => !!prog(userId || pid()).lessons[lessonId]?.done,
+    of,
+    isDone: (lessonId, id) => !!of(id).lessons[lessonId]?.done,
     setDone(lessonId, v) {
-      const p = prog(pid());
-      p.lessons[lessonId] = { ...(p.lessons[lessonId] || {}), done: v };
+      const p = mine();
+      p.lessons[lessonId] = { ...(p.lessons[lessonId] || {}), done: v, doneAt: v ? now() : null };
+      saveMine();
+      track(v ? "complete" : "uncomplete", { lessonId });
       if (v) progress.award("done-" + lessonId, 50, "Lesson complete");
-      save();
     },
-    quizBest: (lessonId) => prog(pid()).lessons[lessonId]?.quizBest ?? null,
-    setQuiz(lessonId, score) {
-      const p = prog(pid());
+    quizBest: (lessonId) => mine().lessons[lessonId]?.quizBest ?? null,
+    setQuiz(lessonId, score, total) {
+      const p = mine();
       const cur = p.lessons[lessonId] || {};
-      p.lessons[lessonId] = { ...cur, quizBest: Math.max(score, cur.quizBest ?? 0) };
-      save();
+      p.lessons[lessonId] = { ...cur, quizBest: Math.max(score, cur.quizBest ?? 0), quizLast: score, quizTotal: total, quizTries: (cur.quizTries || 0) + 1 };
+      saveMine();
+      track("quiz", { lessonId, score, total });
     },
-    /** Award XP once per unique key. Returns true if newly awarded. */
     award(key, amount, label) {
-      const p = prog(pid());
+      const p = mine();
       if (p.xp[key]) return false;
       p.xp[key] = amount;
-      save();
+      saveMine();
+      track("xp", { key, amount, label });
       window.CWM.toast(`+${amount} XP · ${label}`);
       return true;
     },
-    xp: (userId) => Object.values(prog(userId || pid()).xp).reduce((a, b) => a + b, 0),
+    xp: (id) => Object.values(of(id).xp).reduce((a, b) => a + b, 0),
     level: (xp) => Math.floor(xp / 200) + 1,
-    streak(userId) {
-      const days = new Set(prog(userId || pid()).days);
-      let n = 0, d = new Date();
+    streak(id) {
+      const days = new Set(of(id).days);
+      let n = 0;
+      const d = new Date();
       while (days.has(d.toISOString().slice(0, 10))) { n++; d.setDate(d.getDate() - 1); }
       return n;
     },
-    note: (lessonId) => prog(pid()).notes[lessonId] || "",
-    setNote(lessonId, text) { prog(pid()).notes[lessonId] = text; save(); },
+    note: (lessonId) => mine().notes[lessonId] || "",
+    setNote(lessonId, text) { mine().notes[lessonId] = text; saveMine(); },
   };
 
-  /* ---------- admin / teacher data ---------- */
+  /* ---------- shared data ---------- */
   const data = {
-    db: () => db,
-    save,
-    log,
-    reset() { db = seed(); save(); localStorage.removeItem(SESSION_KEY); },
-    users: () => db.users,
-    async addUser(fields) { return auth.signup(fields); },
-    setRole(id, role) { const u = db.users.find((x) => x.id === id); if (u) { u.role = role; log(`${u.name} is now ${role}`); save(); } },
-    removeUser(id) { const u = db.users.find((x) => x.id === id); db.users = db.users.filter((x) => x.id !== id); delete db.progress[id]; if (u) log(`Removed ${u.name}`); save(); },
-    announce(text) { const u = me(); db.announcements.unshift({ id: uid("a"), by: u?.name || "Admin", text, at: now() }); save(); },
-    removeAnnouncement(id) { db.announcements = db.announcements.filter((a) => a.id !== id); save(); },
-    setCourseStatus(id, status) { db.courseStatus[id] = status; log(`Course ${id} → ${status}`); save(); },
-    addLesson(stage, title, kind) { db.customLessons.push({ id: uid("c"), stage: +stage, title, kind }); log(`New lesson “${title}” in stage ${stage}`); save(); },
-    removeLesson(id) { db.customLessons = db.customLessons.filter((l) => l.id !== id); save(); },
-    askDoubt(lessonId, text) { const u = me(); db.doubts.unshift({ id: uid("d"), userId: pid(), userName: u?.name || "Guest", lessonId, text, answer: "", at: now() }); save(); },
-    answerDoubt(id, answer) { const d = db.doubts.find((x) => x.id === id); if (d) { d.answer = answer; d.answeredBy = me()?.name; save(); } },
+    db: () => ({
+      users: [
+        { id: OWNER, email: OWNER, role: "teacher", owner: true },
+        ...Object.values(cache.members).filter((m) => m.id !== OWNER),
+      ].map((u) => ({ ...u, name: cache.progress[u.id]?.name || u.name || u.email.split("@")[0], photo: cache.progress[u.id]?.photo || "" })),
+      progress: cache.progress,
+      doubts: cache.doubts,
+      announcements: cache.announcements,
+      activity: cache.activity,
+      courseStatus: cache.site.courseStatus,
+      customLessons: cache.site.customLessons || [],
+    }),
+    announce: (text) => fs.collection("announcements").add({ by: me.name, text, at: now() }),
+    removeAnnouncement: (id) => fs.collection("announcements").doc(id).delete(),
+    setCourseStatus: (id, status) => fs.collection("site").doc("config").set({ courseStatus: { ...cache.site.courseStatus, [id]: status } }, { merge: true }),
+    addLesson(stage, title, kind) {
+      const list = [...(cache.site.customLessons || []), { id: "c-" + Date.now().toString(36), stage: +stage, title, kind, by: me.email }];
+      return fs.collection("site").doc("config").set({ customLessons: list }, { merge: true });
+    },
+    removeLesson(id) {
+      return fs.collection("site").doc("config").set({ customLessons: (cache.site.customLessons || []).filter((l) => l.id !== id) }, { merge: true });
+    },
+    askDoubt(lessonId, text) {
+      track("doubt", { lessonId, text });
+      return fs.collection("doubts").add({ email: me.email, name: me.name, lessonId, text, answer: "", at: now() });
+    },
+    answerDoubt: (id, answer) => fs.collection("doubts").doc(id).update({ answer, answeredBy: me.name, answeredAt: now() }),
+    addMember: (email, role) => fs.collection("members").doc(email.trim().toLowerCase()).set({ role, addedAt: now(), addedBy: me.email }),
+    setRole: (email, role) => fs.collection("members").doc(email).set({ role }, { merge: true }),
+    removeMember: (email) => fs.collection("members").doc(email).delete(),
   };
 
-  window.CWM = Object.assign(window.CWM || {}, { auth, progress, data, toast: () => {} });
+  window.CWM = Object.assign(window.CWM || {}, {
+    ready,
+    auth,
+    progress,
+    data,
+    track,
+    onChange: (fn) => listeners.add(fn),
+    toast: () => {},
+  });
 })();

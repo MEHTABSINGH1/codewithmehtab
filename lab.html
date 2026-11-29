@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Code Lab — Code with Mehtab</title>
-  <script>document.documentElement.dataset.theme = localStorage.getItem("cwm-theme") || "light";</script>
+  <script>document.documentElement.dataset.theme = localStorage.getItem("cwm-theme") || "light"; document.documentElement.classList.add("cwm-loading");</script>
   <link rel="stylesheet" href="assets/css/style.css" />
   <link rel="stylesheet" href="assets/css/lesson.css" />
   <style>
@@ -46,9 +46,14 @@
     </div>
   </main>
   <footer class="site-footer"></footer>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="assets/js/firebase-config.js"></script>
   <script src="assets/js/store.js"></script>
   <script src="assets/js/main.js"></script>
   <script>
+    CWM.ready.then(() => {
     const T = {
       "Blank page": { html: "<h1>New page</h1>", css: "body { font-family: sans-serif; padding: 24px; }", js: "console.log('Hello from script.js');" },
       "Profile card": {
@@ -69,7 +74,7 @@
     };
     const E = { html: document.getElementById("e-html"), css: document.getElementById("e-css"), js: document.getElementById("e-js") };
     const frame = document.getElementById("frame"), con = document.getElementById("console");
-    const userKey = "cwm-snips-" + (CWM.auth.current()?.id || "guest");
+    const userKey = "cwm-snips-" + CWM.auth.current().id;
     const get = () => ({ html: E.html.value, css: E.css.value, js: E.js.value });
     const set = (c) => { E.html.value = c.html; E.css.value = c.css; E.js.value = c.js; run(); };
     const page = (c, withConsole = true) => `<!doctype html><html><head><meta charset="utf-8"><style>${c.css}</style></head><body>${c.html}` +
@@ -98,7 +103,7 @@
     document.getElementById("save").onclick = () => {
       const name = document.getElementById("snip-name").value.trim() || "Untitled " + new Date().toLocaleTimeString();
       localStorage.setItem(userKey, JSON.stringify({ ...snips(), [name]: get() }));
-      drawSnips(); CWM.toast("Saved “" + name + "”");
+      drawSnips(); CWM.toast("Saved “" + name + "”"); CWM.track("snippet", { name });
       CWM.progress.award("lab-first-save", 10, "First snippet saved");
     };
     document.getElementById("snips").onchange = (e) => { if (e.target.value) set(snips()[e.target.value]); };
@@ -111,6 +116,7 @@
 
     drawSnips();
     set(JSON.parse(localStorage.getItem("cwm-lab-code") || "null") || T["Profile card"]);
+      });
   </script>
 </body>
 </html>

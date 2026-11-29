@@ -1,20 +1,42 @@
-/* Role-based dashboard: student / teacher / admin */
-(function () {
+/* Dashboard: student view and teacher view (live, from Firestore) */
+CWM.ready.then(() => {
   const user = CWM.auth.require(null, "");
   if (!user) return;
   const { progress, data } = CWM;
   const db = data.db;
+  const view = document.getElementById("dash-view");
+  const nav = document.getElementById("dash-nav");
   const esc = (s = "") => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const ago = (iso) => {
+    if (!iso) return "never";
     const m = Math.round((Date.now() - new Date(iso)) / 60000);
     return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago";
   };
   const lessons = () => frontendStages().flatMap((s) => s.lessons.map((l) => ({ ...l, stage: s.n })));
-  const lessonTitle = (id) => lessons().find((l) => l.id === id)?.title || id;
-  const doneCount = (uid) => lessons().filter((l) => progress.isDone(l.id, uid)).length;
+  const lessonTitle = (id) => lessons().find((l) => l.id === id)?.title || id || "a lesson";
+  const liveLessons = () => lessons().filter((l) => l.href);
+  const doneCount = (id) => lessons().filter((l) => progress.isDone(l.id, id)).length;
+  const students = () => db().users.filter((u) => u.role === "student");
+  const nameOf = (email) => db().users.find((u) => u.email === email)?.name || email;
+  const toast = (m) => CWM.toast(m);
+  const fail = (e) => { console.error(e); toast("Couldn't save — check your connection"); };
 
-  const view = document.getElementById("dash-view");
-  const nav = document.getElementById("dash-nav");
+  const describe = (a) => {
+    switch (a.type) {
+      case "open": return `opened <b>${esc(lessonTitle(a.lessonId))}</b>`;
+      case "xp": return `earned <b>+${a.amount} XP</b> · ${esc(a.label)}`;
+      case "quiz": return `scored <b>${a.score}/${a.total}</b> on the ${esc(lessonTitle(a.lessonId))} checkpoint`;
+      case "complete": return `completed <b>${esc(lessonTitle(a.lessonId))}</b>`;
+      case "uncomplete": return `un-marked ${esc(lessonTitle(a.lessonId))}`;
+      case "doubt": return `asked a doubt on ${esc(lessonTitle(a.lessonId))}: “${esc(a.text)}”`;
+      case "snippet": return `saved a Code Lab snippet “${esc(a.name)}”`;
+      case "video": return `watched the ${esc(lessonTitle(a.lessonId))} lecture`;
+      default: return esc(a.type);
+    }
+  };
+  const feed = (items, withName = true) => `<ul class="list-plain feed">${items.map((a) => `
+      <li><span class="dot ${a.type}"></span><div>${withName ? `<a class="row-link" href="#student=${encodeURIComponent(a.email)}">${esc(a.name || a.email)}</a> ` : ""}${describe(a)}
+      <div class="muted" style="font-size:.82rem">${ago(a.at)}</div></div></li>`).join("") || `<li class="empty">Nothing yet. Activity shows up here the moment a student does something.</li>`}</ul>`;
 
   /* ---------------- shared panels ---------------- */
   const announcementsPanel = (canPost) => `
@@ -26,62 +48,44 @@
           ${canPost ? `<button class="btn btn-sm" style="margin-left:.6rem" data-del-ann="${a.id}">Remove</button>` : ""}</div></li>`).join("") || `<li class="empty">No announcements yet.</li>`}
       </ul>
     </div>`;
-  const bindAnnouncements = () => {
-    const f = document.getElementById("ann-form");
-    if (f) f.onsubmit = (e) => { e.preventDefault(); data.announce(f.text.value.trim()); CWM.toast("Announcement posted"); render(); };
-    view.querySelectorAll("[data-del-ann]").forEach((b) => (b.onclick = () => { data.removeAnnouncement(b.dataset.delAnn); render(); }));
-  };
 
-  const studentsTable = () => {
-    const students = db().users.filter((u) => u.role === "student");
-    const total = lessons().filter((l) => l.href).length || 1;
-    return `<div class="card"><h3 style="margin-top:0">Students (${students.length})</h3><div class="table-wrap"><table>
-      <thead><tr><th>Name</th><th>Email</th><th>Lessons done</th><th>XP</th><th>Level</th><th>Streak</th><th>Joined</th></tr></thead>
-      <tbody>${students.map((s) => {
-        const xp = progress.xp(s.id);
-        return `<tr><td><strong>${esc(s.name)}</strong></td><td class="muted">${esc(s.email)}</td>
-          <td>${doneCount(s.id)} / ${total}</td><td>${xp}</td><td>${progress.level(xp)}</td><td>${progress.streak(s.id)} d</td><td class="muted">${ago(s.created)}</td></tr>`;
-      }).join("") || `<tr><td colspan="7" class="empty">No students yet.</td></tr>`}</tbody></table></div></div>`;
-  };
-
-  const doubtsPanel = (canAnswer) => {
-    const list = canAnswer ? db().doubts : db().doubts.filter((d) => d.userId === user.id);
-    return `<div class="card"><h3 style="margin-top:0">${canAnswer ? "Doubts inbox" : "My doubts"}</h3><ul class="list-plain">
+  const doubtsPanel = (teacher) => {
+    const list = db().doubts;
+    return `<h1>${teacher ? "Doubts inbox" : "My doubts"}</h1><div class="card" style="margin-top:1rem"><ul class="list-plain">
       ${list.map((d) => `<li>
-        <div class="muted" style="font-size:.85rem">${esc(d.userName)} · ${esc(lessonTitle(d.lessonId))} · ${ago(d.at)}</div>
+        <div class="muted" style="font-size:.85rem">${teacher ? `<a class="row-link" href="#student=${encodeURIComponent(d.email)}">${esc(d.name)}</a> · ` : ""}${esc(lessonTitle(d.lessonId))} · ${ago(d.at)}</div>
         <div style="font-weight:600">Q: ${esc(d.text)}</div>
         ${d.answer ? `<div style="margin-top:.3rem;padding:.5rem .7rem;border-left:3px solid var(--green);background:var(--paper-2)">A: ${esc(d.answer)} <span class="muted" style="font-size:.85rem">— ${esc(d.answeredBy || "")}</span></div>`
-          : canAnswer ? `<form data-answer="${d.id}" style="display:flex;gap:.5rem;margin-top:.4rem"><input class="input" name="a" placeholder="Write an answer…" required /><button class="btn btn-sm btn-primary">Reply</button></form>`
+          : teacher ? `<form data-answer="${d.id}" style="display:flex;gap:.5rem;margin-top:.4rem"><input class="input" name="a" placeholder="Write an answer…" required /><button class="btn btn-sm btn-primary">Reply</button></form>`
           : `<div class="tag tag-y" style="margin-top:.3rem">Waiting for a teacher</div>`}
-      </li>`).join("") || `<li class="empty">${canAnswer ? "Inbox zero. Nice." : "You haven't asked anything yet — use “Ask a doubt” at the end of any lesson."}</li>`}
+      </li>`).join("") || `<li class="empty">${teacher ? "Inbox zero. Nice." : "You haven't asked anything yet — use “Ask a doubt” at the end of any lesson."}</li>`}
     </ul></div>`;
   };
-  const bindDoubts = () => view.querySelectorAll("[data-answer]").forEach((f) => (f.onsubmit = (e) => {
-    e.preventDefault(); data.answerDoubt(f.dataset.answer, f.a.value.trim()); CWM.toast("Reply sent"); render();
-  }));
 
   /* ---------------- student ---------------- */
   const BADGES = [
-    { id: "first", name: "First Steps", g: "1", test: (p) => Object.values(p.lessons).some((l) => l.done) },
-    { id: "ace", name: "Quiz Ace", g: "A+", test: (p) => Object.keys(p.xp).some((k) => k.startsWith("quiz-perfect")) },
-    { id: "lab", name: "Lab Rat", g: "</>", test: (p) => Object.keys(p.xp).some((k) => k.startsWith("lab-")) },
-    { id: "curious", name: "Curious Mind", g: "?", test: () => db().doubts.some((d) => d.userId === user.id) },
-    { id: "notes", name: "Note Taker", g: "✎", test: (p) => Object.values(p.notes).some((n) => n.trim()) },
-    { id: "streak3", name: "3-Day Streak", g: "3", test: () => progress.streak() >= 3 },
-    { id: "lvl3", name: "Level 3", g: "L3", test: () => progress.xp() >= 400 },
+    { name: "First Steps", g: "1", test: (p) => Object.values(p.lessons).some((l) => l.done) },
+    { name: "Quiz Ace", g: "A+", test: (p) => Object.keys(p.xp).some((k) => k.startsWith("quiz-perfect")) },
+    { name: "Lab Rat", g: "</>", test: (p) => Object.keys(p.xp).some((k) => k.startsWith("lab-")) },
+    { name: "Curious Mind", g: "?", test: () => db().doubts.some((d) => d.email === user.email) },
+    { name: "Note Taker", g: "✎", test: (p) => Object.values(p.notes).some((n) => n.trim()) },
+    { name: "3-Day Streak", g: "3", test: () => progress.streak() >= 3 },
+    { name: "Level 3", g: "L3", test: () => progress.xp() >= 400 },
   ];
+  const weekStrip = (id) => {
+    const days = new Set(progress.of(id).days);
+    return [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); return `<i class="${days.has(d.toISOString().slice(0, 10)) ? "on" : ""}"></i>`; }).join("");
+  };
   const student = {
     overview() {
       const xp = progress.xp(), lvl = progress.level(xp), into = xp % 200;
       const all = lessons(), next = all.find((l) => l.href && !progress.isDone(l.id)) || all.find((l) => !progress.isDone(l.id));
-      const days = new Set(progress.of().days);
-      const week = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); return days.has(d.toISOString().slice(0, 10)); });
       return `<h1>Hey ${esc(user.name.split(" ")[0])} <span class="scribble">— keep going</span></h1>
         <p class="muted">Here's your notebook at a glance.</p>
         <div class="grid g4" style="margin:1.4rem 0">
           <div class="card kpi"><strong>${xp}</strong><span>XP earned</span></div>
           <div class="card kpi"><strong>Lv ${lvl}</strong><span>${200 - into} XP to level ${lvl + 1}</span><div class="meter" style="margin-top:.4rem"><div style="width:${into / 2}%"></div></div></div>
-          <div class="card kpi"><strong>${progress.streak()}🔥</strong><span>day streak</span><div class="streak" style="margin-top:.4rem">${week.map((on) => `<i class="${on ? "on" : ""}"></i>`).join("")}</div></div>
+          <div class="card kpi"><strong>${progress.streak()}🔥</strong><span>day streak</span><div class="streak" style="margin-top:.4rem">${weekStrip()}</div></div>
           <div class="card kpi"><strong>${doneCount(user.id)}</strong><span>lessons completed</span></div>
         </div>
         <div class="grid g2">
@@ -95,10 +99,9 @@
         </div>`;
     },
     courses() {
-      const stages = frontendStages();
       return `<h1>My courses</h1><div class="card" style="margin-top:1rem">
         <h3 style="margin-top:0">Frontend Engineering</h3>
-        ${stages.map((s) => {
+        ${frontendStages().map((s) => {
           const d = s.lessons.filter((l) => progress.isDone(l.id)).length;
           return `<div style="display:grid;grid-template-columns:1fr 2fr auto;gap:1rem;align-items:center;padding:.5rem 0">
             <span><strong>Stage ${s.n}</strong> · ${esc(s.title)}</span><div class="meter"><div style="width:${(d / s.lessons.length) * 100}%"></div></div><span class="muted">${d}/${s.lessons.length}</span></div>`;
@@ -108,7 +111,7 @@
     badges() {
       const p = progress.of();
       return `<h1>Badges</h1><p class="muted">Earned by doing, not by watching.</p><div class="badge-grid" style="margin-top:1rem">
-        ${BADGES.map((b) => `<div class="badge-item ${b.test(p) ? "" : "locked"}"><div class="b-ico">${b.g}</div>${b.name}</div>`).join("")}</div>`;
+        ${BADGES.map((b) => `<div class="badge-item ${b.test(p) ? "" : "locked"}"><div class="b-ico">${esc(b.g)}</div>${b.name}</div>`).join("")}</div>`;
     },
     doubts: () => doubtsPanel(false),
     notes() {
@@ -119,23 +122,80 @@
   };
 
   /* ---------------- teacher ---------------- */
+  const lastSeen = (email) => {
+    const a = db().activity.find((x) => x.email === email);
+    return a?.at || progress.of(email).updatedAt;
+  };
+  const XP_NAMES = { watch: "Watched the lecture", journey: "Played the URL journey", sort: "Sorted frontend vs backend", sprint: "Speed round", "quiz-pass": "Passed the checkpoint", "quiz-perfect": "Perfect checkpoint score", cards: "Reviewed all flashcards", note: "Wrote notes", done: "Completed the lesson", "lab-first-save": "Saved first Code Lab snippet" };
+  const xpLabel = (email, key) => {
+    const a = db().activity.find((x) => x.email === email && x.type === "xp" && x.key === key);
+    if (a) return a.label;
+    const m = key.match(/^lab-[^-]+-[^-]+-(.+)$/);
+    if (m) return m[1] === "xray" ? "X-ray lab explorer" : `Code lab ${m[1].replace("m", "mission ")}`;
+    const base = Object.keys(XP_NAMES).find((n) => key.startsWith(n));
+    return base ? XP_NAMES[base] : key;
+  };
   const teacher = {
     overview() {
-      const students = db().users.filter((u) => u.role === "student");
+      const st = students();
       const open = db().doubts.filter((d) => !d.answer).length;
-      const avg = students.length ? Math.round(students.reduce((a, s) => a + progress.xp(s.id), 0) / students.length) : 0;
-      return `<h1>Teacher desk</h1><p class="muted">Frontend Engineering · your batch</p>
+      const activeToday = st.filter((s) => (progress.of(s.id).days || []).includes(new Date().toISOString().slice(0, 10))).length;
+      return `<h1>Teacher desk</h1><p class="muted"><span class="live-dot"></span>Live — updates the moment students do something.</p>
         <div class="grid g4" style="margin:1.4rem 0">
-          <div class="card kpi"><strong>${students.length}</strong><span>students</span></div>
+          <div class="card kpi"><strong>${st.length}</strong><span>students</span></div>
+          <div class="card kpi"><strong>${activeToday}</strong><span>active today</span></div>
           <div class="card kpi"><strong>${open}</strong><span>open doubts</span></div>
-          <div class="card kpi"><strong>${avg}</strong><span>avg XP per student</span></div>
-          <div class="card kpi"><strong>${lessons().length}</strong><span>lessons in course</span></div>
-        </div>${announcementsPanel(true)}`;
+          <div class="card kpi"><strong>${st.reduce((a, s) => a + doneCount(s.id), 0)}</strong><span>lessons completed</span></div>
+        </div>
+        <div class="grid g2">
+          <div class="card"><h3 style="margin-top:0">Latest activity</h3>${feed(db().activity.filter((a) => a.role !== "teacher").slice(0, 12))}
+            <a class="btn btn-sm" href="#activity" style="margin-top:.6rem">See all activity</a></div>
+          ${announcementsPanel(true)}
+        </div>`;
     },
-    students: studentsTable,
+    students() {
+      const total = liveLessons().length || 1;
+      return `<h1>Students</h1><p class="muted">Click a name to see everything they've done.</p>
+        <div class="card" style="margin-top:1rem"><div class="table-wrap"><table>
+        <thead><tr><th>Student</th><th>Lessons done</th><th>Best quiz (L1)</th><th>XP</th><th>Streak</th><th>Last active</th></tr></thead>
+        <tbody>${students().map((s) => {
+          const xp = progress.xp(s.id), q = progress.of(s.id).lessons["s0-l1"];
+          return `<tr><td><a class="row-link" href="#student=${encodeURIComponent(s.email)}">${esc(s.name)}</a><div class="muted" style="font-size:.82rem">${esc(s.email)}</div></td>
+            <td>${doneCount(s.id)} / ${total}</td><td>${q?.quizBest != null ? `${q.quizBest}/${q.quizTotal || 6}` : "—"}</td>
+            <td>${xp} <span class="muted">(Lv ${progress.level(xp)})</span></td><td>${progress.streak(s.id)} d</td><td class="muted">${ago(lastSeen(s.email))}</td></tr>`;
+        }).join("") || `<tr><td colspan="6" class="empty">No students yet — add them under Members.</td></tr>`}</tbody></table></div></div>`;
+    },
+    student(email) {
+      const s = db().users.find((u) => u.email === email);
+      if (!s) return `<h1>Not found</h1><p class="muted">${esc(email)} isn't a member.</p>`;
+      const p = progress.of(email), xp = progress.xp(email);
+      const notes = Object.entries(p.notes || {}).filter(([, t]) => t.trim());
+      const theirDoubts = db().doubts.filter((d) => d.email === email);
+      return `<a class="btn btn-sm" href="#students">← All students</a>
+        <h1 style="margin-top:1rem">${esc(s.name)}</h1><p class="muted">${esc(s.email)} · ${s.role} · last active ${ago(lastSeen(email))}</p>
+        <div class="grid g4" style="margin:1.2rem 0">
+          <div class="card kpi"><strong>${xp}</strong><span>XP · level ${progress.level(xp)}</span></div>
+          <div class="card kpi"><strong>${doneCount(email)}</strong><span>lessons completed</span></div>
+          <div class="card kpi"><strong>${progress.streak(email)}🔥</strong><span>day streak</span><div class="streak" style="margin-top:.4rem">${weekStrip(email)}</div></div>
+          <div class="card kpi"><strong>${theirDoubts.length}</strong><span>doubts asked</span></div>
+        </div>
+        <div class="grid g2">
+          <div class="card"><h3 style="margin-top:0">Lessons</h3><div class="table-wrap"><table><thead><tr><th>Lesson</th><th>Status</th><th>Quiz best / last</th><th>Tries</th></tr></thead><tbody>
+            ${liveLessons().map((l) => { const r = p.lessons[l.id] || {}; return `<tr><td>${esc(l.title)}</td><td>${r.done ? '<span class="done-mark">✓ done</span>' : "in progress"}</td><td>${r.quizBest != null ? `${r.quizBest} / ${r.quizLast}` : "—"}</td><td>${r.quizTries || 0}</td></tr>`; }).join("")}
+          </tbody></table></div>
+          <h3>XP earned</h3><ul class="list-plain">${Object.entries(p.xp || {}).map(([k, v]) => `<li>+${v} · ${esc(xpLabel(email, k))}</li>`).join("") || `<li class="empty">None yet.</li>`}</ul></div>
+          <div class="card"><h3 style="margin-top:0">Activity</h3>${feed(db().activity.filter((a) => a.email === email).slice(0, 30), false)}</div>
+        </div>
+        <div class="grid g2" style="margin-top:1.3rem">
+          <div class="card"><h3 style="margin-top:0">Notes</h3>${notes.map(([id, t]) => `<div style="margin-bottom:.8rem"><span class="eyebrow">${esc(lessonTitle(id))}</span><p style="white-space:pre-wrap;margin:.2rem 0">${esc(t)}</p></div>`).join("") || `<p class="empty">No notes yet.</p>`}</div>
+          <div class="card"><h3 style="margin-top:0">Doubts</h3><ul class="list-plain">${theirDoubts.map((d) => `<li><strong>Q:</strong> ${esc(d.text)}<br />${d.answer ? `<span style="color:var(--ok)"><strong>A:</strong> ${esc(d.answer)}</span>` : `<a class="row-link" href="#doubts">Answer in inbox →</a>`}</li>`).join("") || `<li class="empty">None.</li>`}</ul></div>
+        </div>`;
+    },
+    activity: () => `<h1>Activity</h1><p class="muted"><span class="live-dot"></span>Every action by every student, newest first.</p><div class="card" style="margin-top:1rem">${feed(db().activity.filter((a) => a.role !== "teacher"))}</div>`,
+    doubts: () => doubtsPanel(true),
     lessons() {
       const custom = db().customLessons;
-      return `<h1>Manage lessons</h1><p class="muted">Add lessons to any stage. They appear on the course page as “coming soon” until the page is written.</p>
+      return `<h1>Manage lessons</h1><p class="muted">Add lessons to any stage. They show on the course page as “coming soon” until the page is written.</p>
         <div class="card" style="margin:1rem 0"><form id="lesson-form" class="grid" style="grid-template-columns:2fr 1fr 1fr auto;align-items:end;gap:.7rem">
           <label class="field" style="margin:0">Lesson title<input class="input" name="title" required placeholder="e.g. CSS Clamp & Fluid Type" /></label>
           <label class="field" style="margin:0">Stage<select class="select" name="stage">${FRONTEND.stages.map((s) => `<option value="${s.n}">${s.n} · ${s.title}</option>`).join("")}</select></label>
@@ -145,45 +205,17 @@
           ${custom.map((c) => `<li style="display:flex;justify-content:space-between;gap:1rem"><span><span class="tag">Stage ${c.stage}</span> ${esc(c.title)} ${c.kind === "optional" ? '<span class="tag tag-soon">optional</span>' : ""}</span><button class="btn btn-sm" data-del-lesson="${c.id}">Remove</button></li>`).join("") || `<li class="empty">None yet.</li>`}
         </ul></div>`;
     },
-    doubts: () => doubtsPanel(true),
-  };
-  const bindLessons = () => {
-    const f = document.getElementById("lesson-form");
-    if (f) f.onsubmit = (e) => { e.preventDefault(); data.addLesson(f.stage.value, f.title.value.trim(), f.kind.value); CWM.toast("Lesson added"); render(); };
-    view.querySelectorAll("[data-del-lesson]").forEach((b) => (b.onclick = () => { data.removeLesson(b.dataset.delLesson); render(); }));
-  };
-
-  /* ---------------- admin ---------------- */
-  const admin = {
-    overview() {
-      const us = db().users, by = (r) => us.filter((u) => u.role === r).length;
-      const completions = us.reduce((a, u) => a + doneCount(u.id), 0);
-      return `<h1>Admin console</h1><p class="muted">Everything happening across Code with Mehtab.</p>
-        <div class="grid g4" style="margin:1.4rem 0">
-          <div class="card kpi"><strong>${us.length}</strong><span>total users</span></div>
-          <div class="card kpi"><strong>${by("student")} / ${by("teacher")} / ${by("admin")}</strong><span>students / teachers / admins</span></div>
-          <div class="card kpi"><strong>${Object.values(db().courseStatus).filter((s) => s === "live").length}</strong><span>live courses</span></div>
-          <div class="card kpi"><strong>${completions}</strong><span>lesson completions</span></div>
-        </div>
-        <div class="grid g2">${announcementsPanel(true)}
-          <div class="card"><h3 style="margin-top:0">Recent activity</h3><ul class="list-plain">${db().log.slice(0, 8).map((l) => `<li>${esc(l.text)} <span class="muted" style="font-size:.85rem">· ${ago(l.at)}</span></li>`).join("") || `<li class="empty">Quiet so far.</li>`}</ul></div>
-        </div>`;
-    },
-    users() {
-      return `<h1>Users</h1>
-        <div class="card" style="margin:1rem 0"><h3 style="margin-top:0">Add a user</h3>
-          <form id="user-form" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));align-items:end;gap:.7rem">
-            <label class="field" style="margin:0">Name<input class="input" name="name" required /></label>
-            <label class="field" style="margin:0">Email<input class="input" name="email" type="email" required /></label>
-            <label class="field" style="margin:0">Temporary password<input class="input" name="password" type="password" minlength="6" required autocomplete="new-password" /></label>
-            <label class="field" style="margin:0">Role<select class="select" name="role"><option>student</option><option>teacher</option><option>admin</option></select></label>
-            <button class="btn btn-primary">Create</button>
-          </form><div class="form-msg" id="user-msg"></div></div>
-        <div class="card"><div class="table-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>XP</th><th></th></tr></thead><tbody>
-          ${db().users.map((u) => `<tr><td><strong>${esc(u.name)}</strong> ${u.demo ? '<span class="tag tag-soon">demo</span>' : ""}</td><td class="muted">${esc(u.email)}</td>
-            <td><select class="select" style="width:auto;padding:.3rem" data-role-for="${u.id}" ${u.id === user.id ? "disabled" : ""}>${["student", "teacher", "admin"].map((r) => `<option ${r === u.role ? "selected" : ""}>${r}</option>`).join("")}</select></td>
-            <td>${progress.xp(u.id)}</td>
-            <td>${u.id === user.id || u.demo ? "" : `<button class="btn btn-sm" data-del-user="${u.id}">Remove</button>`}</td></tr>`).join("")}
+    members() {
+      return `<h1>Members</h1><p class="muted">Only these Google accounts can open the site. Anyone else is signed out straight away.</p>
+        <div class="card" style="margin:1rem 0"><form id="member-form" class="grid" style="grid-template-columns:2fr 1fr auto;align-items:end;gap:.7rem">
+          <label class="field" style="margin:0">Gmail address<input class="input" name="email" type="email" required placeholder="name@gmail.com" /></label>
+          <label class="field" style="margin:0">Role<select class="select" name="role"><option>student</option><option>teacher</option></select></label>
+          <button class="btn btn-primary">Give access</button></form></div>
+        <div class="card"><div class="table-wrap"><table><thead><tr><th>Account</th><th>Role</th><th>Last active</th><th></th></tr></thead><tbody>
+          ${db().users.map((u) => `<tr><td><strong>${esc(u.name)}</strong><div class="muted" style="font-size:.82rem">${esc(u.email)}</div></td>
+            <td>${u.owner ? '<span class="tag tag-o">owner · teacher</span>' : `<select class="select" style="width:auto;padding:.3rem" data-role-for="${esc(u.email)}">${["student", "teacher"].map((r) => `<option ${r === u.role ? "selected" : ""}>${r}</option>`).join("")}</select>`}</td>
+            <td class="muted">${ago(lastSeen(u.email))}</td>
+            <td>${u.owner ? "" : `<button class="btn btn-sm" data-del-member="${esc(u.email)}">Remove access</button>`}</td></tr>`).join("")}
         </tbody></table></div></div>`;
     },
     courses() {
@@ -192,45 +224,49 @@
         ${CATALOG.map((c) => `<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:1rem">
           <div><h3 style="margin:0">${c.title}</h3><span class="muted">${c.level}${c.href ? "" : " · no pages yet"}</span></div>
           <select class="select" style="width:auto" data-course="${c.id}"><option value="live" ${st[c.id] === "live" ? "selected" : ""}>Live</option><option value="soon" ${st[c.id] !== "live" ? "selected" : ""}>Coming soon</option></select></div>`).join("")}
-        </div>
-        <div class="card" style="margin-top:2rem;border-color:var(--bad)"><h3 style="margin-top:0;color:var(--bad)">Danger zone</h3>
-          <p class="muted">Wipe every account, progress and post in this browser and restore the demo data.</p><button class="btn" id="reset-db">Reset all data</button></div>`;
+        </div>`;
     },
-    students: studentsTable,
-    lessons: teacher.lessons,
-    doubts: () => doubtsPanel(true),
-  };
-  const bindAdmin = () => {
-    const f = document.getElementById("user-form");
-    if (f) f.onsubmit = async (e) => {
-      e.preventDefault();
-      try { await data.addUser({ name: f.name.value, email: f.email.value, password: f.password.value, role: f.role.value }); CWM.toast("User created"); render(); }
-      catch (err) { document.getElementById("user-msg").className = "form-msg err"; document.getElementById("user-msg").textContent = err.message; }
-    };
-    view.querySelectorAll("[data-role-for]").forEach((s) => (s.onchange = () => { data.setRole(s.dataset.roleFor, s.value); CWM.toast("Role updated"); }));
-    view.querySelectorAll("[data-del-user]").forEach((b) => (b.onclick = () => { if (confirm("Remove this user and their progress?")) { data.removeUser(b.dataset.delUser); render(); } }));
-    view.querySelectorAll("[data-course]").forEach((s) => (s.onchange = () => { data.setCourseStatus(s.dataset.course, s.value); CWM.toast("Course updated"); }));
-    const r = document.getElementById("reset-db");
-    if (r) r.onclick = () => { if (confirm("Reset ALL data in this browser?")) { data.reset(); location.href = "index.html"; } };
   };
 
-  /* ---------------- router ---------------- */
+  /* ---------------- wiring ---------------- */
+  function bind() {
+    const f = (id) => document.getElementById(id);
+    if (f("ann-form")) f("ann-form").onsubmit = (e) => { e.preventDefault(); data.announce(e.target.text.value.trim()).then(() => toast("Announcement posted"), fail); e.target.reset(); };
+    view.querySelectorAll("[data-del-ann]").forEach((b) => (b.onclick = () => data.removeAnnouncement(b.dataset.delAnn).catch(fail)));
+    view.querySelectorAll("[data-answer]").forEach((fm) => (fm.onsubmit = (e) => { e.preventDefault(); data.answerDoubt(fm.dataset.answer, fm.a.value.trim()).then(() => toast("Reply sent"), fail); }));
+    if (f("lesson-form")) f("lesson-form").onsubmit = (e) => { e.preventDefault(); const t = e.target; data.addLesson(t.stage.value, t.title.value.trim(), t.kind.value).then(() => toast("Lesson added"), fail); t.reset(); };
+    view.querySelectorAll("[data-del-lesson]").forEach((b) => (b.onclick = () => data.removeLesson(b.dataset.delLesson).catch(fail)));
+    if (f("member-form")) f("member-form").onsubmit = (e) => { e.preventDefault(); const t = e.target; data.addMember(t.email.value, t.role.value).then(() => toast("Access given"), fail); t.reset(); };
+    view.querySelectorAll("[data-role-for]").forEach((s) => (s.onchange = () => data.setRole(s.dataset.roleFor, s.value).then(() => toast("Role updated"), fail)));
+    view.querySelectorAll("[data-del-member]").forEach((b) => (b.onclick = () => { if (confirm(`Remove access for ${b.dataset.delMember}? Their progress is kept.`)) data.removeMember(b.dataset.delMember).then(() => toast("Access removed"), fail); }));
+    view.querySelectorAll("[data-course]").forEach((s) => (s.onchange = () => data.setCourseStatus(s.dataset.course, s.value).then(() => toast("Course updated"), fail)));
+  }
+
   const MENUS = {
     student: [["overview", "Overview"], ["courses", "My courses"], ["badges", "Badges"], ["doubts", "My doubts"], ["notes", "My notes"]],
-    teacher: [["overview", "Overview"], ["students", "Students"], ["lessons", "Lessons"], ["doubts", "Doubts"]],
-    admin: [["overview", "Overview"], ["users", "Users"], ["courses", "Courses"], ["students", "Students"], ["lessons", "Lessons"], ["doubts", "Doubts"]],
+    teacher: [["overview", "Overview"], ["students", "Students"], ["activity", "Activity"], ["doubts", "Doubts"], ["lessons", "Lessons"], ["members", "Members"], ["courses", "Courses"]],
   };
-  const PANELS = { student, teacher, admin }[user.role];
-  let current = location.hash.slice(1) || "overview";
+  const PANELS = user.role === "teacher" ? teacher : student;
+  const route = () => {
+    const h = decodeURIComponent(location.hash.slice(1));
+    if (user.role === "teacher" && h.startsWith("student=")) return { key: "students", html: () => teacher.student(h.slice(8)) };
+    const key = PANELS[h] ? h : "overview";
+    return { key, html: PANELS[key] };
+  };
 
+  let dirty = false;
   function render() {
-    if (!PANELS[current]) current = "overview";
-    nav.innerHTML = MENUS[user.role].map(([k, label]) => `<button class="dash-link ${k === current ? "on" : ""}" data-k="${k}">${label}</button>`).join("") +
+    const active = document.activeElement;
+    if (active && view.contains(active) && /INPUT|TEXTAREA|SELECT/.test(active.tagName)) { dirty = true; return; }
+    dirty = false;
+    const r = route();
+    nav.innerHTML = MENUS[user.role].map(([k, label]) => `<a class="dash-link ${k === r.key ? "on" : ""}" href="#${k}">${label}</a>`).join("") +
       `<a class="dash-link" href="courses/index.html">Browse courses ↗</a>`;
-    nav.querySelectorAll("[data-k]").forEach((b) => (b.onclick = () => { current = b.dataset.k; history.replaceState(null, "", "#" + current); render(); }));
-    view.innerHTML = PANELS[current]();
-    bindAnnouncements(); bindDoubts(); bindLessons(); bindAdmin();
+    view.innerHTML = r.html();
+    bind();
   }
-  window.addEventListener("hashchange", () => { current = location.hash.slice(1) || "overview"; render(); });
+  view.addEventListener("focusout", () => setTimeout(() => { if (dirty) render(); }, 50));
+  window.addEventListener("hashchange", render);
+  CWM.onChange(render);
   render();
-})();
+});

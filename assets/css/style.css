@@ -115,6 +115,19 @@ section.block { padding: 3.5rem 0; }
   .stats-row { gap: 1.2rem; }
 }
 body { overflow-x: hidden; }
+html.cwm-loading body > *:not(.toast) { visibility: hidden; }
+html.cwm-loading body::after { content: "Loading…"; position: fixed; inset: 0; display: grid; place-items: center; font-family: var(--display); font-size: 1.4rem; color: var(--muted); }
+img.avatar { object-fit: cover; padding: 0; }
+.google-btn { display: flex; align-items: center; justify-content: center; gap: 0.7rem; width: 100%; padding: 0.8rem 1rem; font-size: 1rem; }
+.google-btn svg { width: 20px; height: 20px; }
+.feed li { display: flex; gap: 0.7rem; align-items: flex-start; }
+.feed .dot { flex: 0 0 10px; height: 10px; border-radius: 50%; margin-top: 0.55rem; background: var(--soft); border: 2px solid var(--line); }
+.feed .dot.xp { background: var(--yellow); } .feed .dot.quiz { background: var(--blue); } .feed .dot.complete { background: var(--green); }
+.feed .dot.doubt { background: var(--accent); } .feed .dot.open { background: var(--paper); }
+a.row-link { text-decoration: none; font-weight: 700; }
+a.row-link:hover { text-decoration: underline; }
+.live-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); margin-right: 0.35rem; animation: blink 1.6s infinite; }
+@keyframes blink { 50% { opacity: 0.25; } }
 .brand { white-space: nowrap; }
 .hero h1 { font-size: clamp(2.6rem, 6vw, 4.4rem); margin: 0.6rem 0 1rem; }
 .hero p.lead { font-size: 1.2rem; color: var(--muted); max-width: 560px; }
@@ -221,6 +234,7 @@ a.lesson-row:hover { background: var(--paper-2); }
 .dash-side { position: sticky; top: 86px; align-self: start; display: flex; flex-direction: column; gap: 0.3rem; }
 @media (max-width: 900px) { .dash-side { position: static; flex-direction: row; overflow-x: auto; } }
 .dash-link { padding: 0.55rem 0.8rem; border-radius: 6px; border: 2px solid transparent; background: none; color: var(--muted); font: inherit; font-weight: 700; text-align: left; cursor: pointer; white-space: nowrap; }
+a.dash-link { text-decoration: none; display: block; }
 .dash-link.on { color: var(--ink); border-color: var(--line); background: var(--paper); box-shadow: 2px 2px 0 var(--line); }
 .dash h1 { font-size: 2.2rem; margin: 0 0 0.3rem; }
 .kpi { display: flex; flex-direction: column; gap: 0.2rem; }
