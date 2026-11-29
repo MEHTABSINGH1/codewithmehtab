@@ -83,6 +83,13 @@ CWM.ready.then(() => {
     $("receipt-preview").replaceChildren(CWMReceipt.draw(order));
     $("done-email").textContent = order.email;
     show(3);
+    const note = $("mail-note");
+    if (CWMMail.ready) {
+      note.textContent = `Sending a copy to ${order.email}…`;
+      CWMMail.sendReceipt(order, "submitted").then(
+        () => (note.textContent = `A copy has been emailed to ${order.email}.`),
+        (err) => { console.error(err); note.textContent = "We couldn't email a copy, but your order is saved."; });
+    }
   };
   $("dl-again").onclick = () => order && CWMReceipt.download(order);
 });

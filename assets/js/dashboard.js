@@ -270,7 +270,12 @@ CWM.ready.then(() => {
     view.querySelectorAll("[data-verify]").forEach((b) => (b.onclick = async () => {
       const o = orderById(b.dataset.verify);
       if (!o || !confirm(`Did ₹${o.amount} with UTR ${o.utr} reach your bank? This gives ${o.email} access.`)) return;
-      try { const done = await data.markPaid(o); CWMReceipt.download(done); toast("Verified — access given and receipt saved"); } catch (e) { fail(e); }
+      try {
+        const done = await data.markPaid(o);
+        CWMReceipt.download(done);
+        toast("Verified — access given and receipt saved");
+        if (CWMMail.ready) CWMMail.sendReceipt(done, "paid").then(() => toast(`Receipt emailed to ${done.email}`), (e) => { console.error(e); toast("Verified, but the email didn't send"); });
+      } catch (e) { fail(e); }
     }));
     view.querySelectorAll("[data-reject]").forEach((b) => (b.onclick = () => {
       const o = orderById(b.dataset.reject);

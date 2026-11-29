@@ -67,7 +67,7 @@
         <div class="card step" id="step-3">
           <span class="step-label">Step 3 of 3</span>
           <h1 style="margin:.3rem 0 .4rem;font-size:2.2rem">Payment submitted ✓</h1>
-          <p>Your receipt has been downloaded. Your teacher will verify the payment (usually within a few hours) and give <strong id="done-email"></strong> access. Then just <a href="../../login.html">sign in with Google</a>.</p>
+          <p>Your receipt has been downloaded. <span id="mail-note"></span> Your teacher will verify the payment (usually within a few hours) and give <strong id="done-email"></strong> access. Then just <a href="../../login.html">sign in with Google</a>.</p>
           <div id="receipt-preview"></div>
           <button class="btn btn-primary" id="dl-again" style="margin-top:1rem">⬇ Download receipt again</button>
         </div>
@@ -93,6 +93,9 @@
   <script src="../../assets/js/store.js"></script>
   <script src="../../assets/js/main.js"></script>
   <script src="../../assets/js/catalog.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+  <script src="../../assets/js/emailjs-config.js"></script>
+  <script src="../../assets/js/mailer.js"></script>
   <script src="../../assets/js/receipt.js"></script>
   <script src="../../assets/js/checkout.js"></script>
 </body>
