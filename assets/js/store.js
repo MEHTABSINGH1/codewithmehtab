@@ -10,7 +10,6 @@
   // The owner is always an admin and seeds the first members on first sign-in.
   const OWNER = "codewithmehtab70@gmail.com";
   const SEED_MEMBERS = {
-    "rohith56847@gmail.com": "student",
     "msrandhawa760@gmail.com": "student",
   };
 
