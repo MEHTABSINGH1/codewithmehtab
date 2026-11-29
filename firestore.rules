@@ -41,6 +41,23 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Course orders. Buyers (who aren't members yet) may only create a pending order
+    // with the right fields and price; admins read, verify or reject them.
+    match /orders/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['id', 'name', 'email', 'phone', 'course', 'price', 'discount', 'amount', 'couponApplied', 'utr', 'status', 'createdAt'])
+        && request.resource.data.id == id
+        && request.resource.data.status == 'pending'
+        && request.resource.data.course == 'frontend'
+        && request.resource.data.price == 4000
+        && request.resource.data.amount == request.resource.data.price - request.resource.data.discount
+        && request.resource.data.discount in [0, 2000]
+        && request.resource.data.name is string && request.resource.data.name.size() < 100
+        && request.resource.data.email is string && request.resource.data.email.size() < 120
+        && request.resource.data.phone is string && request.resource.data.phone.size() < 20
+        && request.resource.data.utr is string && request.resource.data.utr.size() >= 10 && request.resource.data.utr.size() <= 22;
+      allow read, update, delete: if isAdmin();
+    }
+
     match /announcements/{id} {
       allow read: if isMember();
       allow write: if isStaff();

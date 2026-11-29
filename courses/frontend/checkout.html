@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Enrol — Frontend Engineering · Code with Mehtab</title>
+  <script>document.documentElement.dataset.theme = localStorage.getItem("cwm-theme") || "light"; document.documentElement.classList.add("cwm-loading");</script>
+  <link rel="stylesheet" href="../../assets/css/style.css" />
+  <style>
+    .checkout { display: grid; grid-template-columns: 1.3fr 1fr; gap: 2rem; padding: 2.5rem 0 3rem; align-items: start; }
+    @media (max-width: 860px) { .checkout { grid-template-columns: 1fr; } }
+    .step-label { font-family: var(--mono); font-size: .78rem; text-transform: uppercase; letter-spacing: .12em; color: var(--accent); font-weight: 600; }
+    .summary-row { display: flex; justify-content: space-between; padding: .45rem 0; }
+    .summary-row.total { border-top: 3px solid var(--line); margin-top: .4rem; padding-top: .8rem; font-family: var(--display); font-size: 1.6rem; font-weight: 800; }
+    .coupon-row { display: flex; gap: .5rem; }
+    .qr-box { display: grid; place-items: center; background: #fff; border: 2px solid var(--line); border-radius: 10px; padding: 1rem; margin: .8rem 0; }
+    .qr-box svg { width: 220px; height: 220px; }
+    .upi-id { font-family: var(--mono); font-weight: 600; background: var(--paper-2); padding: .4rem .7rem; border-radius: 6px; display: inline-block; }
+    .step { display: none; } .step.on { display: block; }
+    #receipt-preview canvas { width: 100%; height: auto; border: 2px solid var(--line); border-radius: 8px; }
+  </style>
+</head>
+<body data-public>
+  <header class="site-header" data-root="../../"></header>
+  <main class="container">
+    <div class="breadcrumb" style="padding-top:2rem"><a href="../../index.html">Home</a> / <a href="../index.html">Courses</a> / <a href="index.html">Frontend Engineering</a> / Enrol</div>
+    <div class="checkout">
+      <section>
+        <!-- step 1 -->
+        <div class="card step on" id="step-1">
+          <span class="step-label">Step 1 of 3</span>
+          <h1 style="margin:.3rem 0 1rem;font-size:2.2rem">Your details</h1>
+          <form id="details-form" novalidate>
+            <label class="field">Full name<input class="input" name="name" autocomplete="name" required /></label>
+            <label class="field">Gmail address <span class="muted" style="font-weight:400">— you'll sign in with this</span><input class="input" name="email" type="email" autocomplete="email" required placeholder="you@gmail.com" /></label>
+            <label class="field">Phone (WhatsApp)<input class="input" name="phone" type="tel" autocomplete="tel" required placeholder="10-digit number" /></label>
+            <label class="field" style="margin-bottom:.3rem">Have a code?</label>
+            <div class="coupon-row"><input class="input" id="coupon" autocomplete="off" placeholder="Enter code" /><button class="btn" type="button" id="apply">Apply</button></div>
+            <div class="form-msg" id="coupon-msg"></div>
+            <div class="form-msg" id="details-msg"></div>
+            <button class="btn btn-primary" style="width:100%;margin-top:.6rem">Continue to payment →</button>
+          </form>
+        </div>
+
+        <!-- step 2 -->
+        <div class="card step" id="step-2">
+          <span class="step-label">Step 2 of 3</span>
+          <h1 style="margin:.3rem 0 .4rem;font-size:2.2rem">Pay <span id="pay-amount"></span> by UPI</h1>
+          <p class="muted" style="margin:0">Scan with Google Pay, PhonePe, Paytm or any UPI app. The amount is filled in for you.</p>
+          <div class="qr-box"><div id="qr"></div></div>
+          <p style="text-align:center;margin:.2rem 0">UPI ID: <span class="upi-id" id="upi-id"></span></p>
+          <a class="btn btn-dark" id="upi-link" style="width:100%;margin:.8rem 0">Pay with UPI app (on phone)</a>
+          <form id="utr-form" novalidate>
+            <label class="field">After paying, enter the 12-digit UPI reference number (UTR)
+              <input class="input" name="utr" inputmode="numeric" autocomplete="off" required placeholder="e.g. 412345678901" />
+            </label>
+            <div class="form-msg" id="utr-msg"></div>
+            <div class="row" style="display:flex;gap:.6rem;flex-wrap:wrap">
+              <button class="btn" type="button" id="back">← Back</button>
+              <button class="btn btn-primary" style="flex:1">I've paid — get my receipt</button>
+            </div>
+          </form>
+          <p class="proto-note">Find the UTR in your UPI app under the payment's details ("UPI transaction ID" / "UPI Ref No").</p>
+        </div>
+
+        <!-- step 3 -->
+        <div class="card step" id="step-3">
+          <span class="step-label">Step 3 of 3</span>
+          <h1 style="margin:.3rem 0 .4rem;font-size:2.2rem">Payment submitted ✓</h1>
+          <p>Your receipt has been downloaded. Your teacher will verify the payment (usually within a few hours) and give <strong id="done-email"></strong> access. Then just <a href="../../login.html">sign in with Google</a>.</p>
+          <div id="receipt-preview"></div>
+          <button class="btn btn-primary" id="dl-again" style="margin-top:1rem">⬇ Download receipt again</button>
+        </div>
+      </section>
+
+      <aside class="card price-card" id="summary">
+        <span class="tag tag-o">Limited offer</span>
+        <h2 style="margin:.6rem 0 .2rem;font-size:1.6rem">Frontend Engineering</h2>
+        <p style="margin:0 0 1rem">Full course · 8 stages · lifetime access</p>
+        <div class="summary-row"><span>Course fee</span><span id="s-price"></span></div>
+        <div class="summary-row" id="s-disc-row" style="display:none;color:var(--green)"><span>Coupon discount</span><span id="s-disc"></span></div>
+        <div class="summary-row total"><span>Total</span><span id="s-total"></span></div>
+      </aside>
+    </div>
+  </main>
+  <footer class="site-footer"></footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="../../assets/js/firebase-config.js"></script>
+  <script src="../../assets/js/store.js"></script>
+  <script src="../../assets/js/main.js"></script>
+  <script src="../../assets/js/catalog.js"></script>
+  <script src="../../assets/js/receipt.js"></script>
+  <script src="../../assets/js/checkout.js"></script>
+</body>
+</html>

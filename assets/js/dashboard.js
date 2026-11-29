@@ -205,6 +205,33 @@ CWM.ready.then(() => {
           ${custom.map((c) => `<li style="display:flex;justify-content:space-between;gap:1rem"><span><span class="tag">Stage ${c.stage}</span> ${esc(c.title)} ${c.kind === "optional" ? '<span class="tag tag-soon">optional</span>' : ""}</span><button class="btn btn-sm" data-del-lesson="${c.id}">Remove</button></li>`).join("") || `<li class="empty">None yet.</li>`}
         </ul></div>`;
     },
+    payments() {
+      const orders = db().orders;
+      const inr = (n) => "₹" + Number(n).toLocaleString("en-IN");
+      const pending = orders.filter((o) => o.status === "pending");
+      const paid = orders.filter((o) => o.status === "paid");
+      const total = paid.reduce((a, o) => a + o.amount, 0);
+      const tag = (st) => st === "paid" ? '<span class="tag tag-live">paid</span>' : st === "rejected" ? '<span class="tag tag-soon">rejected</span>' : '<span class="tag tag-y">pending</span>';
+      return `<h1>Payments</h1><p class="muted">Check each UPI reference (UTR) in your bank app, then verify. Verifying gives the buyer course access straight away.</p>
+        <div class="grid g4" style="margin:1.2rem 0">
+          <div class="card kpi"><strong>${pending.length}</strong><span>waiting for you</span></div>
+          <div class="card kpi"><strong>${paid.length}</strong><span>verified</span></div>
+          <div class="card kpi"><strong>${inr(total)}</strong><span>collected</span></div>
+          <div class="card kpi"><strong>${paid.filter((o) => o.couponApplied).length}</strong><span>used a code</span></div>
+        </div>
+        <div class="card"><div class="row" style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap"><h3 style="margin:0">Orders</h3>
+          ${orders.length ? '<button class="btn btn-sm" id="dl-all">⬇ Download all receipts</button>' : ""}</div>
+        <div class="table-wrap"><table><thead><tr><th>Receipt</th><th>Buyer</th><th>Amount</th><th>UTR</th><th>Status</th><th></th></tr></thead><tbody>
+        ${orders.map((o) => `<tr>
+          <td><code>${esc(o.id)}</code><div class="muted" style="font-size:.8rem">${ago(o.createdAt)}</div></td>
+          <td><strong>${esc(o.name)}</strong><div class="muted" style="font-size:.82rem">${esc(o.email)} · ${esc(o.phone)}</div></td>
+          <td>${inr(o.amount)}${o.discount ? `<div class="muted" style="font-size:.8rem">−${inr(o.discount)} code</div>` : ""}</td>
+          <td><code>${esc(o.utr)}</code></td>
+          <td>${tag(o.status)}</td>
+          <td style="white-space:nowrap">${o.status === "pending" ? `<button class="btn btn-sm btn-primary" data-verify="${esc(o.id)}">Verify &amp; give access</button> <button class="btn btn-sm" data-reject="${esc(o.id)}">Reject</button> ` : ""}<button class="btn btn-sm" data-receipt="${esc(o.id)}">⬇ Receipt</button></td>
+        </tr>`).join("") || `<tr><td colspan="6" class="empty">No orders yet. They appear here the moment someone pays.</td></tr>`}
+        </tbody></table></div></div>`;
+    },
     members() {
       return `<h1>Members</h1><p class="muted">Only these Google accounts can open the site. Anyone else is signed out straight away.</p>
         <div class="card" style="margin:1rem 0"><form id="member-form" class="grid" style="grid-template-columns:2fr 1fr auto;align-items:end;gap:.7rem">
@@ -239,13 +266,27 @@ CWM.ready.then(() => {
     if (f("member-form")) f("member-form").onsubmit = (e) => { e.preventDefault(); const t = e.target; data.addMember(t.email.value, t.role.value).then(() => toast("Access given"), fail); t.reset(); };
     view.querySelectorAll("[data-role-for]").forEach((s) => (s.onchange = () => data.setRole(s.dataset.roleFor, s.value).then(() => toast("Role updated"), fail)));
     view.querySelectorAll("[data-del-member]").forEach((b) => (b.onclick = () => { if (confirm(`Remove access for ${b.dataset.delMember}? Their progress is kept.`)) data.removeMember(b.dataset.delMember).then(() => toast("Access removed"), fail); }));
+    const orderById = (id) => db().orders.find((o) => o.id === id);
+    view.querySelectorAll("[data-verify]").forEach((b) => (b.onclick = async () => {
+      const o = orderById(b.dataset.verify);
+      if (!o || !confirm(`Did ₹${o.amount} with UTR ${o.utr} reach your bank? This gives ${o.email} access.`)) return;
+      try { const done = await data.markPaid(o); CWMReceipt.download(done); toast("Verified — access given and receipt saved"); } catch (e) { fail(e); }
+    }));
+    view.querySelectorAll("[data-reject]").forEach((b) => (b.onclick = () => {
+      const o = orderById(b.dataset.reject);
+      if (o && confirm(`Reject order ${o.id}? No access is given.`)) data.rejectOrder(o).then(() => toast("Order rejected"), fail);
+    }));
+    view.querySelectorAll("[data-receipt]").forEach((b) => (b.onclick = () => CWMReceipt.download(orderById(b.dataset.receipt))));
+    if (f("dl-all")) f("dl-all").onclick = async () => {
+      for (const o of db().orders) { CWMReceipt.download(o); await new Promise((r) => setTimeout(r, 400)); }
+    };
     view.querySelectorAll("[data-course]").forEach((s) => (s.onchange = () => data.setCourseStatus(s.dataset.course, s.value).then(() => toast("Course updated"), fail)));
   }
 
   const MENUS = {
     student: [["overview", "Overview"], ["courses", "My courses"], ["badges", "Badges"], ["doubts", "My doubts"], ["notes", "My notes"]],
     teacher: [["overview", "Overview"], ["students", "Students"], ["activity", "Activity"], ["doubts", "Doubts"], ["lessons", "Lessons"]],
-    admin: [["overview", "Overview"], ["students", "Students"], ["activity", "Activity"], ["doubts", "Doubts"], ["lessons", "Lessons"], ["members", "Members"], ["courses", "Courses"]],
+    admin: [["overview", "Overview"], ["payments", "Payments"], ["students", "Students"], ["activity", "Activity"], ["doubts", "Doubts"], ["lessons", "Lessons"], ["members", "Members"], ["courses", "Courses"]],
   };
   const staff = CWM.auth.isStaff();
   const PANELS = staff ? teacher : student;

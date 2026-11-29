@@ -43,6 +43,7 @@
     doubts: [],
     activity: [],
     announcements: [],
+    orders: [],
     site: { courseStatus: { frontend: "live", backend: "soon", dsa: "soon", uiux: "soon" }, customLessons: [] },
   };
   let me = null; // { id (= email), email, name, role, photo }
@@ -113,6 +114,12 @@
         cache.doubts = s.docs.map((d) => ({ id: d.id, ...d.data() }));
         emit();
       });
+      if (me.role === "admin") {
+        live(fs.collection("orders").orderBy("createdAt", "desc").limit(300), (s) => {
+          cache.orders = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+          emit();
+        });
+      }
       live(fs.collection("activity").orderBy("at", "desc").limit(300), (s) => {
         cache.activity = s.docs.map((d) => ({ id: d.id, ...d.data() }));
         emit();
@@ -239,6 +246,7 @@
       doubts: cache.doubts,
       announcements: cache.announcements,
       activity: cache.activity,
+      orders: cache.orders,
       courseStatus: cache.site.courseStatus,
       customLessons: cache.site.customLessons || [],
     }),
@@ -257,6 +265,17 @@
       return fs.collection("doubts").add({ email: me.email, name: me.name, lessonId, text, answer: "", at: now() });
     },
     answerDoubt: (id, answer) => fs.collection("doubts").doc(id).update({ answer, answeredBy: me.name, answeredAt: now() }),
+    /** Anyone (signed in or not) can submit an order; only admins can read it. */
+    createOrder: (o) => fs.collection("orders").doc(o.id).set(o),
+    async markPaid(o) {
+      const batch = fs.batch();
+      const paidAt = now();
+      batch.update(fs.collection("orders").doc(o.id), { status: "paid", paidAt, verifiedBy: me.email });
+      if (!cache.members[o.email]) batch.set(fs.collection("members").doc(o.email), { role: "student", addedAt: paidAt, addedBy: me.email, order: o.id });
+      await batch.commit();
+      return { ...o, status: "paid", paidAt };
+    },
+    rejectOrder: (o) => fs.collection("orders").doc(o.id).update({ status: "rejected", verifiedBy: me.email, rejectedAt: now() }),
     addMember: (email, role) => fs.collection("members").doc(email.trim().toLowerCase()).set({ role, addedAt: now(), addedBy: me.email }),
     setRole: (email, role) => fs.collection("members").doc(email).set({ role }, { merge: true }),
     removeMember: (email) => fs.collection("members").doc(email).delete(),
